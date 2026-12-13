@@ -1,0 +1,23 @@
+{
+  "com.badlogic.gdx.graphics.Color": {
+    "white": { "r": 1, "g": 1, "b": 1, "a": 1 },
+    "hover": { "r": 0.75, "g": 0.92, "b": 1, "a": 1 },
+    "pressed": { "r": 0.6, "g": 0.78, "b": 0.9, "a": 1 }
+  },
+
+  "com.badlogic.gdx.graphics.g2d.BitmapFont": {
+    "font": { "file": "font.fnt" }
+  },
+
+  "com.badlogic.gdx.scenes.scene2d.ui.TextButton$TextButtonStyle": {
+    "default": {
+      "up": "button_up",
+      "down": "button_down",
+      "over": "button_up",
+      "font": "font",
+      "fontColor": "white",
+      "overFontColor": "hover",
+      "downFontColor": "pressed"
+    }
+  }
+}

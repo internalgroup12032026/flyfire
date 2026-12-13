@@ -1,0 +1,19 @@
+button32x33.png
+size: 32,33
+format: RGBA8888
+filter: Nearest,Nearest
+repeat: none
+button_up
+  rotate: false
+  xy: 0, 0
+  size: 32, 16
+  orig: 32, 16
+  offset: 0, 0
+  index: -1
+button_down
+  rotate: false
+  xy: 0, 17
+  size: 32, 16
+  orig: 32, 16
+  offset: 0, 0
+  index: -1

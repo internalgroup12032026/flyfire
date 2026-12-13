@@ -1,0 +1,34 @@
+{
+  "com.badlogic.gdx.graphics.Color": {
+    "white": { "r": 1, "g": 1, "b": 1, "a": 1 }
+  },
+
+  "com.badlogic.gdx.graphics.g2d.NinePatch": {},
+  "com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable": {},
+  "com.badlogic.gdx.scenes.scene2d.ui.Skin$TintedDrawable": {},
+
+  "window-bg": {
+    "class": "com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable",
+    "patch": {
+      "file": "border32x48.png",
+      "left": 3,
+      "right": 3,
+      "top": 3,
+      "bottom": 3
+    }
+  },
+
+  "com.badlogic.gdx.scenes.scene2d.ui.Window$WindowStyle": {
+    "default": {
+      "background": "window-bg",
+      "titleFont": "default-font",
+      "titleFontColor": "white"
+    }
+  },
+
+  "com.badlogic.gdx.graphics.g2d.BitmapFont": {
+    "default-font": {
+      "file": "default.fnt"
+    }
+  }
+}

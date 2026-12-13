@@ -1,0 +1,35 @@
+{
+  "id": "among_hills",
+  "displayName": "Đồi Cỏ Among Trees (Sloped Grass Hills)",
+  "description": "Địa hình đồi dốc thoai thoải phủ 100% cỏ xanh, thiết kế cho môi trường shader Teal & Orange.",
+  "noise": {
+    "baseType": "value",
+    "frequency": 0.0055,
+    "octaves": 4,
+    "lacunarity": 2.0,
+    "persistence": 0.48,
+    "sharpness": 1.0,
+    "domainWarp": {
+      "enabled": false,
+      "strength": 0.0,
+      "frequency": 0.002
+    }
+  },
+  "height": {
+    "baseHeight": 8.0,
+    "amplitude": 52.0,
+    "exponent": 1.15,
+    "terraceSteps": 0
+  },
+  "climate": {
+    "temperature": 0.55,
+    "humidity": 0.68,
+    "continentalness": 0.55,
+    "roughness": 0.42
+  },
+  "surface": {
+    "primaryMaterial": "grass",
+    "secondaryMaterial": "grass",
+    "slopeThreshold": 0.50
+  }
+}

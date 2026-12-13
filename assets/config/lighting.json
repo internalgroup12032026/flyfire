@@ -1,0 +1,15 @@
+{
+  "dayDurationSeconds": 1440.0,
+  "startTimeOfDay": 0.42,
+  "fog": {
+    "start": 340.0,
+    "end": 536.0,
+    "density": 0.0014
+  },
+  "torch": {
+    "radius": 20.0,
+    "intensity": 1.15,
+    "heightOffset": 1.5,
+    "color": [1.0, 0.72, 0.34]
+  }
+}

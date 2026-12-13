@@ -1,0 +1,16 @@
+{
+  "eyeHeight": 1.65,
+  "modelScale": 1.0,
+  "walkSpeed": 6.0,
+  "flySpeed": 20.0,
+  "sprintMultiplier": 2.2,
+  "gravity": -24.0,
+  "jumpImpulse": 8.8,
+  "spawnHeightOffset": 8.0,
+  "thirdPersonDistance": 4.5,
+  "thirdPersonHeightOffset": 0.65,
+  "thirdPersonMinGroundClearance": 0.6,
+  "cameraFov": 67.0,
+  "cameraNear": 0.2,
+  "cameraFar": 900.0
+}
