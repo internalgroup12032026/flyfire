@@ -7,7 +7,7 @@ Dự án 3D Sandbox tối giản trên **libGDX 1.14.0** (JDK 17 / Java 8 compat
 - `core/src/flyfire/` — Mã nguồn chính rút gọn, phân thành 4 tầng kiến trúc `app/`, `data/`, `logic/`, `ui/` (xem chi tiết tại [docs/architecture.md](docs/architecture.md))
 - `lwjgl3/src/flyfire/lwjgl3/` — Launcher Desktop (`Lwjgl3Launcher.java`, `StartupHelper.java`) và icon cửa sổ (`lwjgl3/resources/`)
 - `assets/` — Tài nguyên runtime (`shaders/`, `terrain/`, `config/`, `texture/`, `myUI/`, `ui/`, `myMusic/`)
-- `docs/` — Tài liệu kiến trúc tập trung ([architecture.md](docs/architecture.md))
+- `docs/` — Tài liệu kiến trúc tập trung ([architecture.md](docs/architecture.md)) và hướng phát triển bầu trời/ánh sáng ([atmosphere_roadmap.md](docs/atmosphere_roadmap.md))
 - `run sandbox/` — Script chạy & build nhanh (`run.bat`, `build.bat`)
 
 ## Quy ước phát triển
