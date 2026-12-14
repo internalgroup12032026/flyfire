@@ -10,12 +10,13 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 
 import flyfire.app.App;
+import flyfire.ui.render.GoldenGodRayRenderer;
 import flyfire.ui.render.SkyRenderer;
 import flyfire.ui.screens.MenuScreen;
 
 /**
- * Màn hình 3D {@code map1} — camera tự do trên đồi cỏ dốc phủ 100% {@code grass.png},
- * không có bất kỳ model nào, kèm shader & hậu kỳ phong cách *Among Trees*.
+ * Màn hình 3D {@code map1} — địa hình đồi cỏ *Among Trees* kèm rừng thông low-poly,
+ * gốc/thân cây gãy và tia sáng vàng cam xuyên tán lá.
  */
 public class Map1Screen extends ScreenAdapter {
 
@@ -25,6 +26,7 @@ public class Map1Screen extends ScreenAdapter {
     private final Map1GameplayHud gameplayHud;
     private final Map1DebugOverlay debugOverlay;
     private final AmongTreesPostOverlay postOverlay;
+    private final GoldenGodRayRenderer godRayRenderer;
     private final SkyRenderer skyRenderer;
 
     private boolean disposed = false;
@@ -40,6 +42,7 @@ public class Map1Screen extends ScreenAdapter {
         this.gameplayHud = new Map1GameplayHud();
         this.debugOverlay = new Map1DebugOverlay();
         this.postOverlay = new AmongTreesPostOverlay(Map1World.DEFAULT_MAP1_SEED);
+        this.godRayRenderer = new GoldenGodRayRenderer();
         this.skyRenderer = new SkyRenderer();
 
         this.world.update(playerController.getPosition());
@@ -80,6 +83,14 @@ public class Map1Screen extends ScreenAdapter {
         Gdx.gl.glCullFace(GL20.GL_BACK);
 
         world.render(playerController.getCamera());
+
+        godRayRenderer.render(
+            playerController.getCamera(),
+            world.getLightEnvironment(),
+            world.getChunkManager(),
+            world.getForestRenderer(),
+            world.getLastVisibleForest()
+        );
 
         Gdx.gl.glDisable(GL20.GL_CULL_FACE);
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
@@ -144,6 +155,7 @@ public class Map1Screen extends ScreenAdapter {
             return;
         }
         playerController.resize(width, height);
+        godRayRenderer.resize(width, height);
         postOverlay.resize(width, height);
         gameplayHud.resize(width, height);
         debugOverlay.resize(width, height);
@@ -165,6 +177,7 @@ public class Map1Screen extends ScreenAdapter {
         disposed = true;
         playerController.dispose();
         skyRenderer.dispose();
+        godRayRenderer.dispose();
         postOverlay.dispose();
         gameplayHud.dispose();
         debugOverlay.dispose();

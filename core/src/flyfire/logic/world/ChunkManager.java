@@ -13,6 +13,7 @@ import java.util.PriorityQueue;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Disposable;
 
@@ -289,6 +290,40 @@ public class ChunkManager implements Disposable {
 
     public void render(TerrainShaderRenderer renderer, Texture singleTexture, Camera camera) {
         render(renderer, null, Collections.singletonList(singleTexture), null, camera);
+    }
+
+    /**
+     * Render các chunk địa hình đang nhìn thấy bằng shader che sáng (cho pass God-Rays).
+     */
+    public void renderOcclusion(ShaderProgram occluderShader, Camera camera) {
+        if (loadedChunkCount == 0 || occluderShader == null || camera == null) {
+            return;
+        }
+        float halfSize = SIZE * 0.5f;
+        for (HashMap<Long, Chunk> column : chunkManager.values()) {
+            for (Chunk chunk : column.values()) {
+                Mesh mesh = chunk.getCurrentMesh();
+                if (mesh == null) {
+                    continue;
+                }
+                float centerX = (float) chunk.getWorldOriginX() + halfSize;
+                float centerY = (float) chunk.getWorldOriginY() + halfSize;
+                float minZ = Float.isInfinite(chunk.minHeight) ? -100f : chunk.minHeight;
+                float maxZ = Float.isInfinite(chunk.maxHeight) ? 250f : chunk.maxHeight;
+                float centerZ = (minZ + maxZ) * 0.5f;
+                float halfZ = Math.max((maxZ - minZ) * 0.5f, 1f) + 2f;
+
+                if (!camera.frustum.boundsInFrustum(centerX, centerY, centerZ, halfSize, halfSize, halfZ)) {
+                    continue;
+                }
+                occluderShader.setUniformMatrix("u_worldTrans", chunk.worldTransform);
+                mesh.render(occluderShader, com.badlogic.gdx.graphics.GL20.GL_TRIANGLES);
+            }
+        }
+    }
+
+    public TerrainGenerator getTerrainGenerator() {
+        return terrainGenerator;
     }
 
     private void renderVisibleChunks(TerrainShaderRenderer renderer, Camera camera) {

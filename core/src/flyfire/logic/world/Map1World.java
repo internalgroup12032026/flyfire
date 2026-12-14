@@ -14,9 +14,12 @@ import flyfire.data.config.PlayerConfig;
 import flyfire.logic.light.LightingSystem;
 import flyfire.data.manager.Manager;
 import flyfire.data.world.Seed;
+import flyfire.data.world.forest.ForestPlacement;
 import flyfire.data.world.terrain.TerrainMaterial;
 import flyfire.data.world.terrain.TerrainPreset;
 import flyfire.data.world.terrain.TerrainPresetLoader;
+import flyfire.logic.world.forest.ForestManager;
+import flyfire.ui.render.ForestRenderer;
 import flyfire.ui.render.TerrainShaderRenderer;
 import flyfire.data.world.light.LightEnvironment;
 import flyfire.data.world.light.LightSource;
@@ -49,7 +52,10 @@ public class Map1World {
     private final ChunkManager chunkManager;
     private final TerrainMaterial terrainMaterial;
     private final TerrainShaderRenderer terrainRenderer;
+    private final ForestManager forestManager;
+    private final ForestRenderer forestRenderer;
     private final LightingSystem lightingSystem;
+    private List<ForestPlacement> lastVisibleForest = new ArrayList<ForestPlacement>();
 
     public Map1World(AssetManager manager) {
         this(manager, AMONG_HILLS_PRESET);
@@ -70,6 +76,9 @@ public class Map1World {
 
         this.terrainRenderer = new TerrainShaderRenderer(AMONG_TREES_VERT, AMONG_TREES_FRAG);
         this.terrainRenderer.applyMaterial(terrainMaterial);
+
+        this.forestManager = new ForestManager(worldSeed.id, this.chunkManager.getTerrainGenerator());
+        this.forestRenderer = new ForestRenderer();
 
         loadSlotTextures();
         configureAmongTreesAtmosphere();
@@ -103,17 +112,20 @@ public class Map1World {
     public void update(Vector3 playerPos) {
         playerPos2D.set(playerPos.x, playerPos.y);
         chunkManager.updateChunk(playerPos2D);
+        forestManager.updateAroundChunk(chunkManager.getCenterX(), chunkManager.getCenterY(), 6);
     }
 
     public void updateBudget(Vector3 pos, int maxChunks) {
         playerPos2D.set(pos.x, pos.y);
         chunkManager.updateChunk(playerPos2D, maxChunks);
+        forestManager.updateAroundChunk(chunkManager.getCenterX(), chunkManager.getCenterY(), Math.max(4, maxChunks));
     }
 
     public void updateEnvironment(float delta) {
         LightEnvironment env = lightingSystem.getLightEnvironment();
         if (env != null && delta > 0f) {
             env.elapsedTime += Math.min(delta, 0.1f);
+            forestRenderer.updateWindAnimations(env.elapsedTime);
         }
         TimeOfDayController tod = lightingSystem.getTimeOfDayController();
         if (tod != null && !tod.isPaused()) {
@@ -122,13 +134,24 @@ public class Map1World {
     }
 
     public void render(PerspectiveCamera camera) {
+        LightEnvironment lightEnv = lightingSystem.getLightEnvironment();
         chunkManager.render(
             terrainRenderer,
             terrainMaterial,
             slotTextures,
-            lightingSystem.getLightEnvironment(),
+            lightEnv,
             camera
         );
+        lastVisibleForest = forestManager.collectVisible(camera);
+        forestRenderer.render(camera, lightEnv, lastVisibleForest);
+    }
+
+    public ForestRenderer getForestRenderer() {
+        return forestRenderer;
+    }
+
+    public List<ForestPlacement> getLastVisibleForest() {
+        return lastVisibleForest;
     }
 
     public float getHeightAt(float x, float y) {
@@ -187,6 +210,8 @@ public class Map1World {
     }
 
     public void dispose() {
+        forestManager.clear();
+        forestRenderer.dispose();
         chunkManager.dispose();
         terrainRenderer.dispose();
         for (Texture tex : ownedTextures) {
