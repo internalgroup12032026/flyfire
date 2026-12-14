@@ -8,9 +8,18 @@ import com.badlogic.gdx.utils.GdxRuntimeException;
 
 import io.github.world.generation.chunk.Chunk;
 
+/**
+ * Dựng {@link Mesh} cho từng mức LOD của {@link Chunk} với kỹ thuật **Edge Stitching**:
+ * ép các đỉnh trung gian ở mép chunk mịn khớp tuyến tính vào cạnh chunk lân cận có LOD thô hơn,
+ * loại bỏ hoàn toàn khe hở LOD mà không cần tường váy (LOD skirts) rủ xuống dưới địa hình.
+ */
 public class TerrainMeshBuilder {
 
-    public static final float SKIRT_DEPTH = 4.0f;
+    // Bitmask 2-bit mỗi cạnh: 0 = giữ nguyên, 1 = stride 4 (HIGH->MED / MED->LOW), 2 = stride 16 (HIGH->LOW)
+    public static final int SHIFT_SOUTH = 0;
+    public static final int SHIFT_NORTH = 2;
+    public static final int SHIFT_WEST  = 4;
+    public static final int SHIFT_EAST  = 6;
 
     private final Chunk chunk;
 
@@ -32,11 +41,6 @@ public class TerrainMeshBuilder {
     private final Vector3 D = new Vector3();
     private final Vector3 G = new Vector3();
 
-    private final Vector3 skirtT0 = new Vector3();
-    private final Vector3 skirtT1 = new Vector3();
-    private final Vector3 skirtB0 = new Vector3();
-    private final Vector3 skirtB1 = new Vector3();
-
     private final Vector3 edge1 = new Vector3();
     private final Vector3 edge2 = new Vector3();
     private final Vector3 normal = new Vector3();
@@ -49,11 +53,18 @@ public class TerrainMeshBuilder {
     }
 
     public Mesh buildMesh(int lod) {
+        return buildMesh(lod, 0);
+    }
+
+    public Mesh buildMesh(int lod, int stitchMask) {
         int gridSize = chunk.getGridSize(lod);
-        float[][] heightMap = chunk.getHeightMap(lod);
+        float[][] rawHeightMap = chunk.getHeightMap(lod);
         float cellSize = (float) chunk.SIZE / gridSize;
 
-        setupVertices(heightMap, gridSize, cellSize);
+        validateHeightMap(rawHeightMap, gridSize);
+        float[][] stitchedHeights = buildStitchedHeightGrid(rawHeightMap, gridSize, stitchMask);
+
+        setupVertices(stitchedHeights, gridSize, cellSize);
 
         int vertexCount = vertexCursor / VERTEX_SIZE;
 
@@ -70,13 +81,81 @@ public class TerrainMeshBuilder {
         return mesh;
     }
 
+    public int getVertexCount() {
+        return vertexCursor / VERTEX_SIZE;
+    }
+
+    private float[][] buildStitchedHeightGrid(float[][] raw, int gridSize, int stitchMask) {
+        if (stitchMask == 0 || gridSize <= 1) {
+            return raw;
+        }
+
+        int dim = gridSize + 1;
+        float[][] grid = new float[dim][dim];
+        for (int x = 0; x < dim; x++) {
+            System.arraycopy(raw[x], 0, grid[x], 0, dim);
+        }
+
+        int southStride = decodeStride((stitchMask >>> SHIFT_SOUTH) & 0x3, gridSize);
+        if (southStride > 1) {
+            for (int seg = 0; seg < gridSize; seg += southStride) {
+                float h0 = grid[seg][0];
+                float h1 = grid[seg + southStride][0];
+                for (int off = 1; off < southStride; off++) {
+                    grid[seg + off][0] = h0 + (h1 - h0) * (off / (float) southStride);
+                }
+            }
+        }
+
+        int northStride = decodeStride((stitchMask >>> SHIFT_NORTH) & 0x3, gridSize);
+        if (northStride > 1) {
+            for (int seg = 0; seg < gridSize; seg += northStride) {
+                float h0 = grid[seg][gridSize];
+                float h1 = grid[seg + northStride][gridSize];
+                for (int off = 1; off < northStride; off++) {
+                    grid[seg + off][gridSize] = h0 + (h1 - h0) * (off / (float) northStride);
+                }
+            }
+        }
+
+        int westStride = decodeStride((stitchMask >>> SHIFT_WEST) & 0x3, gridSize);
+        if (westStride > 1) {
+            for (int seg = 0; seg < gridSize; seg += westStride) {
+                float h0 = grid[0][seg];
+                float h1 = grid[0][seg + westStride];
+                for (int off = 1; off < westStride; off++) {
+                    grid[0][seg + off] = h0 + (h1 - h0) * (off / (float) westStride);
+                }
+            }
+        }
+
+        int eastStride = decodeStride((stitchMask >>> SHIFT_EAST) & 0x3, gridSize);
+        if (eastStride > 1) {
+            for (int seg = 0; seg < gridSize; seg += eastStride) {
+                float h0 = grid[gridSize][seg];
+                float h1 = grid[gridSize][seg + eastStride];
+                for (int off = 1; off < eastStride; off++) {
+                    grid[gridSize][seg + off] = h0 + (h1 - h0) * (off / (float) eastStride);
+                }
+            }
+        }
+
+        return grid;
+    }
+
+    private int decodeStride(int code, int gridSize) {
+        if (code == 1) {
+            return Math.min(4, gridSize);
+        }
+        if (code == 2) {
+            return gridSize;
+        }
+        return 1;
+    }
+
     private void setupVertices(float[][] heightMap, int gridSize, float cellSize) {
-        validateHeightMap(heightMap, gridSize);
-
         int surfaceVertices = gridSize * gridSize * TRIANGLES_PER_TILE * VERTICES_PER_TRIANGLE;
-        int skirtVertices = 4 * gridSize * 2 * VERTICES_PER_TRIANGLE;
-
-        vertices = new float[(surfaceVertices + skirtVertices) * VERTEX_SIZE];
+        vertices = new float[surfaceVertices * VERTEX_SIZE];
         vertexCursor = 0;
 
         for (int x = 0; x < gridSize; x++) {
@@ -84,8 +163,6 @@ public class TerrainMeshBuilder {
                 setupTile(heightMap, x, y, cellSize);
             }
         }
-
-        buildSkirts(heightMap, gridSize, cellSize);
     }
 
     private void validateHeightMap(float[][] heightMap, int gridSize) {
@@ -117,50 +194,6 @@ public class TerrainMeshBuilder {
         addTriangle(B, C, G);
         addTriangle(C, D, G);
         addTriangle(D, A, G);
-    }
-
-    private void buildSkirts(float[][] heightMap, int gridSize, float cellSize) {
-        float maxCoord = gridSize * cellSize;
-
-        for (int i = 0; i < gridSize; i++) {
-            addSkirtQuad(i * cellSize, 0f, heightMap[i][0], (i + 1) * cellSize, 0f, heightMap[i + 1][0], false);
-        }
-        for (int i = 0; i < gridSize; i++) {
-            addSkirtQuad(i * cellSize, maxCoord, heightMap[i][gridSize], (i + 1) * cellSize, maxCoord, heightMap[i + 1][gridSize], true);
-        }
-        for (int j = 0; j < gridSize; j++) {
-            addSkirtQuad(0f, j * cellSize, heightMap[0][j], 0f, (j + 1) * cellSize, heightMap[0][j + 1], true);
-        }
-        for (int j = 0; j < gridSize; j++) {
-            addSkirtQuad(maxCoord, j * cellSize, heightMap[gridSize][j], maxCoord, (j + 1) * cellSize, heightMap[gridSize][j + 1], false);
-        }
-    }
-
-    private void addSkirtQuad(float x0, float y0, float z0, float x1, float y1, float z1, boolean reverseWinding) {
-        skirtT0.set(x0, y0, z0);
-        skirtT1.set(x1, y1, z1);
-        skirtB0.set(x0, y0, z0 - SKIRT_DEPTH);
-        skirtB1.set(x1, y1, z1 - SKIRT_DEPTH);
-
-        normal.set(0f, 0f, 1f);
-
-        if (!reverseWinding) {
-            addVertex(skirtT0);
-            addVertex(skirtB0);
-            addVertex(skirtB1);
-
-            addVertex(skirtT0);
-            addVertex(skirtB1);
-            addVertex(skirtT1);
-        } else {
-            addVertex(skirtT1);
-            addVertex(skirtB1);
-            addVertex(skirtB0);
-
-            addVertex(skirtT1);
-            addVertex(skirtB0);
-            addVertex(skirtT0);
-        }
     }
 
     private void addTriangle(Vector3 a, Vector3 b, Vector3 c) {

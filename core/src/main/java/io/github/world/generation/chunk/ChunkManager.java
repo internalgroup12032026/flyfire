@@ -55,11 +55,13 @@ public class ChunkManager implements Disposable {
     private static final class ChunkBuildTask {
         final Chunk chunk;
         final int lod;
+        final int stitchMask;
         final long distSq;
 
-        ChunkBuildTask(Chunk chunk, int lod, long distSq) {
+        ChunkBuildTask(Chunk chunk, int lod, int stitchMask, long distSq) {
             this.chunk = chunk;
             this.lod = lod;
+            this.stitchMask = stitchMask;
             this.distSq = distSq;
         }
     }
@@ -120,14 +122,15 @@ public class ChunkManager implements Disposable {
 
                 Chunk chunk = createChunkIfAbsent(chunkX, chunkY);
                 int targetLOD = resolveLOD(distSq);
+                int targetStitchMask = computeStitchMask(chunkX, chunkY, targetLOD);
 
-                if (isChunkLODReady(chunk, targetLOD)) {
+                if (isChunkLODReady(chunk, targetLOD, targetStitchMask)) {
                     chunk.currentLOD = targetLOD;
                 } else {
                     if (chunk.getCurrentMesh() == null) {
                         chunk.currentLOD = targetLOD;
                     }
-                    generateQueue.add(new ChunkBuildTask(chunk, targetLOD, distSq));
+                    generateQueue.add(new ChunkBuildTask(chunk, targetLOD, targetStitchMask, distSq));
                 }
             }
         }
@@ -142,8 +145,8 @@ public class ChunkManager implements Disposable {
             if (task == null) {
                 break;
             }
-            if (!isChunkLODReady(task.chunk, task.lod)) {
-                ensureChunkLODReady(task.chunk, task.lod);
+            if (!isChunkLODReady(task.chunk, task.lod, task.stitchMask)) {
+                ensureChunkLODReady(task.chunk, task.lod, task.stitchMask);
                 built++;
             }
             task.chunk.currentLOD = task.lod;
@@ -152,8 +155,42 @@ public class ChunkManager implements Disposable {
         return built;
     }
 
-    private boolean isChunkLODReady(Chunk chunk, int lod) {
-        return chunk.isHeightGenerated(lod) && chunk.getMesh(lod) != null;
+    private boolean isChunkLODReady(Chunk chunk, int lod, int stitchMask) {
+        return chunk.isHeightGenerated(lod)
+            && chunk.getMesh(lod) != null
+            && chunk.getMeshStitchMask(lod) == stitchMask;
+    }
+
+    private int computeStitchMask(long chunkX, long chunkY, int lod) {
+        if (lod >= Chunk.LOD_LOW) {
+            return 0;
+        }
+        int south = edgeStitchCode(chunkX, chunkY - 1, lod);
+        int north = edgeStitchCode(chunkX, chunkY + 1, lod);
+        int west = edgeStitchCode(chunkX - 1, chunkY, lod);
+        int east = edgeStitchCode(chunkX + 1, chunkY, lod);
+
+        return (south << TerrainMeshBuilder.SHIFT_SOUTH)
+            | (north << TerrainMeshBuilder.SHIFT_NORTH)
+            | (west << TerrainMeshBuilder.SHIFT_WEST)
+            | (east << TerrainMeshBuilder.SHIFT_EAST);
+    }
+
+    private int edgeStitchCode(long neighborX, long neighborY, int selfLod) {
+        long dx = neighborX - CenterX;
+        long dy = neighborY - CenterY;
+        long distSq = dx * dx + dy * dy;
+        if (distSq > isLow2) {
+            return 0;
+        }
+        int neighborLod = resolveLOD(distSq);
+        if (neighborLod <= selfLod) {
+            return 0;
+        }
+        if (selfLod == Chunk.LOD_HIGH && neighborLod == Chunk.LOD_LOW) {
+            return 2;
+        }
+        return 1;
     }
 
     public int getPendingChunkCount() {
@@ -174,13 +211,13 @@ public class ChunkManager implements Disposable {
         return Chunk.LOD_LOW;
     }
 
-    private void ensureChunkLODReady(Chunk chunk, int lod) {
+    private void ensureChunkLODReady(Chunk chunk, int lod, int stitchMask) {
         if (!chunk.isHeightGenerated(lod)) {
             terrainGenerator.generate(chunk, lod);
         }
-        if (chunk.getMesh(lod) == null) {
+        if (chunk.getMesh(lod) == null || chunk.getMeshStitchMask(lod) != stitchMask) {
             TerrainMeshBuilder builder = new TerrainMeshBuilder(chunk);
-            chunk.setMesh(lod, builder.buildMesh(lod));
+            chunk.setMesh(lod, builder.buildMesh(lod, stitchMask), stitchMask);
         }
     }
 

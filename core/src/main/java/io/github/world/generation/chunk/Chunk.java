@@ -35,6 +35,9 @@ public class Chunk implements Disposable {
     public Mesh meshMedium;
     public Mesh meshLow;
 
+    // Bitmask edge-stitching ứng với từng mesh LOD (-1 = chưa dựng)
+    private final int[] meshStitchMasks = new int[] { -1, -1, -1 };
+
     public int currentLOD = LOD_LOW;
 
     public Chunk(long locationX, long locationY) {
@@ -134,25 +137,39 @@ public class Chunk implements Disposable {
         return getMesh(currentLOD);
     }
 
+    public int getMeshStitchMask(int lod) {
+        if (lod < 0 || lod >= meshStitchMasks.length) {
+            return -1;
+        }
+        return meshStitchMasks[lod];
+    }
+
     public void setMesh(int lod, Mesh mesh) {
+        setMesh(lod, mesh, 0);
+    }
+
+    public void setMesh(int lod, Mesh mesh, int stitchMask) {
         switch (lod) {
             case LOD_HIGH:
                 if (meshHigh != null && meshHigh != mesh) {
                     meshHigh.dispose();
                 }
                 meshHigh = mesh;
+                meshStitchMasks[LOD_HIGH] = mesh != null ? stitchMask : -1;
                 break;
             case LOD_MEDIUM:
                 if (meshMedium != null && meshMedium != mesh) {
                     meshMedium.dispose();
                 }
                 meshMedium = mesh;
+                meshStitchMasks[LOD_MEDIUM] = mesh != null ? stitchMask : -1;
                 break;
             case LOD_LOW:
                 if (meshLow != null && meshLow != mesh) {
                     meshLow.dispose();
                 }
                 meshLow = mesh;
+                meshStitchMasks[LOD_LOW] = mesh != null ? stitchMask : -1;
                 break;
             default:
                 throw new IllegalArgumentException("Unknown LOD level: " + lod);
@@ -173,5 +190,8 @@ public class Chunk implements Disposable {
             meshLow.dispose();
             meshLow = null;
         }
+        meshStitchMasks[0] = -1;
+        meshStitchMasks[1] = -1;
+        meshStitchMasks[2] = -1;
     }
 }
