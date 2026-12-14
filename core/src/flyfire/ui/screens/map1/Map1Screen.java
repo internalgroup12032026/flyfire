@@ -1,0 +1,146 @@
+package flyfire.ui.screens.map1;
+
+import flyfire.logic.world.Map1PlayerController;
+import flyfire.logic.world.Map1World;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+
+import flyfire.app.App;
+import flyfire.ui.screens.MenuScreen;
+
+/**
+ * Màn hình 3D {@code map1} — camera tự do trên đồi cỏ dốc phủ 100% {@code grass.png},
+ * không có bất kỳ model nào, kèm shader & hậu kỳ phong cách *Among Trees*.
+ */
+public class Map1Screen extends ScreenAdapter {
+
+    private final App app;
+    private final Map1World world;
+    private final Map1PlayerController playerController;
+    private final Map1GameplayHud gameplayHud;
+    private final Map1DebugOverlay debugOverlay;
+    private final AmongTreesPostOverlay postOverlay;
+
+    private boolean disposed = false;
+
+    public Map1Screen(App app) {
+        this(app, new Map1World(app.manager.manager));
+    }
+
+    public Map1Screen(App app, Map1World prewarmedWorld) {
+        this.app = app;
+        this.world = (prewarmedWorld != null) ? prewarmedWorld : new Map1World(app.manager.manager);
+        this.playerController = new Map1PlayerController(this.world);
+        this.gameplayHud = new Map1GameplayHud();
+        this.debugOverlay = new Map1DebugOverlay();
+        this.postOverlay = new AmongTreesPostOverlay(Map1World.DEFAULT_MAP1_SEED);
+
+        this.world.update(playerController.getPosition());
+    }
+
+    @Override
+    public void show() {
+        Gdx.input.setInputProcessor(playerController.getInputProcessor());
+    }
+
+    @Override
+    public void render(float delta) {
+        if (handleActions()) {
+            return;
+        }
+
+        playerController.update(delta);
+        world.update(playerController.getPosition());
+        world.updateEnvironment(delta);
+        postOverlay.update(world, playerController.getCamera().position, delta);
+
+        Color sky = world.getSkyColor();
+        Gdx.gl.glClearColor(sky.r, sky.g, sky.b, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+        Gdx.gl.glDepthMask(true);
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glDepthFunc(GL20.GL_LEQUAL);
+        Gdx.gl.glEnable(GL20.GL_CULL_FACE);
+        Gdx.gl.glCullFace(GL20.GL_BACK);
+
+        world.render(playerController.getCamera());
+
+        Gdx.gl.glDisable(GL20.GL_CULL_FACE);
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
+
+        postOverlay.render(playerController.getCamera(), world.getLightEnvironment());
+        gameplayHud.render();
+        debugOverlay.render(world, playerController);
+    }
+
+    private boolean handleActions() {
+        if (app.isTransitioning()) {
+            return false;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            if (playerController.isTargetLocked()) {
+                playerController.setTargetLocked(false);
+            } else {
+                app.transitionTo(() -> new MenuScreen(app));
+                return false;
+            }
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
+            playerController.toggleTargetLock();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
+            playerController.toggleWalkOnTerrain();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+            playerController.resetPosition();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.H)) {
+            debugOverlay.toggleVisible();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {
+            world.toggleNightMode();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
+            world.toggleTimePaused();
+        }
+        return false;
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        playerController.resize(width, height);
+        postOverlay.resize(width, height);
+        gameplayHud.resize(width, height);
+        debugOverlay.resize(width, height);
+    }
+
+    @Override
+    public void hide() {
+        playerController.setTargetLocked(false);
+        Gdx.input.setInputProcessor(null);
+        Gdx.gl.glDisable(GL20.GL_CULL_FACE);
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
+        playerController.dispose();
+        postOverlay.dispose();
+        gameplayHud.dispose();
+        debugOverlay.dispose();
+        world.dispose();
+    }
+}
