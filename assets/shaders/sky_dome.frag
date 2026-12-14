@@ -11,54 +11,130 @@ uniform vec3  u_skyZenithColor;
 uniform vec3  u_horizonGlowColor;
 uniform vec3  u_sunDir;
 uniform vec3  u_sunColor;
+uniform vec3  u_trueSunDir;
+uniform vec3  u_moonDir;
+uniform vec3  u_moonColor;
+uniform float u_moonVisibility;
+uniform float u_eclipseFactor;
 uniform float u_dayFactor;
 uniform float u_duskFactor;
+uniform float u_time;
 
 varying vec3 v_worldDir;
 
-float hashStars(vec2 p) {
+vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+float hash21(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
 }
 
+vec3 evalStarLayer(vec2 uv, float scale, float densityThreshold, float sizeScale, float horizonFade) {
+    vec2 scaled = uv * scale;
+    vec2 cell = floor(scaled);
+    vec2 gv = fract(scaled) - 0.5;
+
+    vec2 rnd = hash22(cell);
+    float spawn = fract(rnd.x * 17.31 + rnd.y * 31.7);
+    if (spawn < densityThreshold) {
+        return vec3(0.0);
+    }
+
+    vec2 offset = (rnd - 0.5) * 0.62;
+    float d = length(gv - offset);
+
+    float mag = (spawn - densityThreshold) / (1.0 - densityThreshold);
+    float radius = mix(0.035, 0.095, mag * mag) * sizeScale;
+    float core = smoothstep(radius, 0.0, d);
+    float halo = exp(-d * (16.0 / sizeScale)) * (0.28 + 0.45 * mag);
+
+    float twinkle = 0.72 + 0.28 * sin(u_time * (1.8 + rnd.x * 3.6) + rnd.y * 6.28318);
+    vec3 coolStar = vec3(0.74, 0.87, 1.00);
+    vec3 warmStar = vec3(1.00, 0.89, 0.72);
+    vec3 starTint = mix(coolStar, warmStar, rnd.y);
+
+    return starTint * (core * 1.15 + halo) * twinkle * (0.45 + 0.65 * mag) * horizonFade;
+}
+
 void main() {
     vec3 dir = normalize(v_worldDir);
-    float sunAlign = max(dot(dir, normalize(u_sunDir)), 0.0);
+    vec3 lightSunDir = normalize(u_sunDir);
+    vec3 sunDir = normalize(u_trueSunDir);
+    vec3 moonDir = normalize(u_moonDir);
 
-    // Dải mù chân trời ôm sát đường chân trời, đậm lên theo hướng mặt trời lặn/mọc
+    float lightAlign = max(dot(dir, lightSunDir), 0.0);
+    float sunAlign = max(dot(dir, sunDir), 0.0);
+    float moonAlign = max(dot(dir, moonDir), 0.0);
+
+    // 1. Nền bầu trời gradient & ráng chiều cam - tím hồng
     float up = clamp(dir.z, 0.0, 1.0);
     float horizonBand = exp(-abs(dir.z) * 6.5);
     float skyCurve = pow(up, 0.55);
 
-    // Chiều tà: cam rực phía mặt trời lặn loang mượt sang tím hồng trên đường chân trời & đỉnh trời
     vec3 horizonBase = mix(
         u_fogColor,
         u_horizonGlowColor,
-        pow(sunAlign, 2.2) * (0.45 + 0.45 * u_duskFactor)
+        pow(lightAlign, 2.2) * (0.45 + 0.45 * u_duskFactor)
     );
     vec3 sky = mix(horizonBase, u_skyZenithColor, skyCurve);
 
-    // Vệt ráng chiều / bình minh cam hồng quanh đường chân trời
-    float twilightBand = horizonBand * u_duskFactor * (0.35 + 0.65 * pow(sunAlign, 1.4));
+    float twilightBand = horizonBand * u_duskFactor * (0.35 + 0.65 * pow(lightAlign, 1.4));
     sky = mix(sky, u_horizonGlowColor, clamp(twilightBand * 0.42, 0.0, 0.58));
 
-    // Quầng sáng mặt trời / ánh trăng & đĩa sáng mềm
-    float sunGlow = pow(sunAlign, 5.5) * (0.45 + 0.55 * horizonBand);
-    sky += u_horizonGlowColor * sunGlow * (0.38 + 0.48 * u_duskFactor);
+    // Quầng sáng mặt trời / mặt trăng tổng quát
+    float sunGlow = pow(lightAlign, 5.5) * (0.45 + 0.55 * horizonBand);
+    sky += u_horizonGlowColor * sunGlow * (0.34 + 0.44 * u_duskFactor) * (1.0 - 0.35 * u_eclipseFactor);
 
-    float sunDisc = smoothstep(0.9978, 0.9994, sunAlign);
-    sky += u_sunColor * sunDisc * (0.45 + 0.45 * u_dayFactor + 0.30 * u_duskFactor);
+    // 2. Mặt Trăng & Mặt Trời (độc lập, hỗ trợ nhật thực che đĩa & đêm không trăng)
+    float horizonClip = smoothstep(-0.04, 0.04, dir.z);
+    float moonCos = 0.99900;
+    float sunCos = 0.99912;
 
-    // Sao nhẹ trên bầu trời cao vào ban đêm & chạng vạng muộn
-    float nightWeight = clamp(1.0 - u_dayFactor * 1.6, 0.0, 1.0) * smoothstep(0.08, 0.42, dir.z);
-    if (nightWeight > 0.01) {
-        vec2 starCell = floor(dir.xy / max(dir.z + 0.35, 0.2) * 140.0);
-        float rnd = hashStars(starCell);
-        if (rnd > 0.9945) {
-            float starBright = (rnd - 0.9945) / 0.0055;
-            sky += vec3(0.75, 0.84, 1.00) * starBright * nightWeight * 0.85;
-        }
+    float moonDisc = smoothstep(moonCos - 0.00018, moonCos + 0.00012, moonAlign) * horizonClip;
+    float sunDisc = smoothstep(sunCos - 0.00022, sunCos + 0.00012, sunAlign) * horizonClip;
+
+    // Phần Mặt Trời không bị Mặt Trăng che
+    float visibleSun = sunDisc * (1.0 - moonDisc);
+    sky += u_sunColor * visibleSun * (0.75 + 0.45 * u_dayFactor + 0.30 * u_duskFactor);
+
+    // Vầng nhật hoa rực sáng quanh rìa Mặt Trăng khi xảy ra Nhật thực
+    if (u_eclipseFactor > 0.01) {
+        float coronaRing = exp(-abs(moonAlign - moonCos) * 950.0) * (1.0 - moonDisc * 0.92);
+        float outerCorona = pow(moonAlign, 36.0) * 0.55;
+        vec3 coronaColor = mix(vec3(1.00, 0.48, 0.20), vec3(1.00, 0.86, 0.64), coronaRing);
+        sky += coronaColor * (coronaRing * 1.45 + outerCorona) * u_eclipseFactor * horizonClip;
+    }
+
+    // Hiển thị Mặt Trăng (khi mọc trên chân trời; đêm không trăng thì moonVisibility = 0)
+    if (moonDisc > 0.001 || (u_moonVisibility > 0.01 && moonAlign > 0.985)) {
+        // Bề mặt đĩa tối khi nhật thực, sáng bạc dịu khi ban đêm
+        float phaseShade = clamp(0.45 - 0.55 * dot(moonDir, sunDir), 0.18, 1.0);
+        float nightMoonStrength = clamp(1.0 - u_dayFactor * 0.72, 0.22, 1.0) * u_moonVisibility;
+        vec3 litMoon = mix(sky, u_moonColor * (0.95 * phaseShade), 0.92 * nightMoonStrength);
+
+        // Nếu đang nhật thực, mặt tối Mặt Trăng che đen đĩa Mặt Trời
+        vec3 eclipseDarkMoon = vec3(0.02, 0.02, 0.06);
+        vec3 finalMoon = mix(litMoon, eclipseDarkMoon, clamp(u_eclipseFactor * 1.25, 0.0, 1.0));
+        sky = mix(sky, finalMoon, moonDisc * max(u_moonVisibility, u_eclipseFactor));
+
+        // Hào quang trăng nhẹ vào ban đêm (không phải nhật thực)
+        float moonHalo = pow(moonAlign, 28.0) * u_moonVisibility * (1.0 - u_dayFactor) * (1.0 - u_eclipseFactor);
+        sky += u_moonColor * moonHalo * 0.38 * horizonClip;
+    }
+
+    // 3. Bầu trời sao 2 tầng sắc nét, nhấp nháy nhẹ (hiện rõ ban đêm & khi nhật thực toàn phần)
+    float starVisibility = clamp(max(1.0 - u_dayFactor * 1.75, u_eclipseFactor * 0.92), 0.0, 1.0);
+    float starHorizonFade = smoothstep(0.03, 0.28, dir.z);
+    if (starVisibility > 0.01 && starHorizonFade > 0.01) {
+        vec2 starUv = dir.xy / (dir.z + 0.55);
+        vec3 stars = evalStarLayer(starUv, 52.0, 0.945, 1.15, starHorizonFade)
+                   + evalStarLayer(starUv + vec2(19.3, 7.1), 112.0, 0.905, 0.85, starHorizonFade);
+        sky += stars * starVisibility * (1.0 - moonDisc) * (1.0 - visibleSun);
     }
 
     gl_FragColor = vec4(sky, 1.0);

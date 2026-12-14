@@ -1,6 +1,8 @@
 {
-  "dayDurationSeconds": 180.0,
+  "dayDurationSeconds": 1440.0,
+  "moonCycleSeconds": 1200.0,
   "startTimeOfDay": 0.68,
+  "startMoonPhase": 0.90,
   "fog": {
     "start": 42.0,
     "end": 148.0,

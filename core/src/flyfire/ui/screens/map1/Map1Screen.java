@@ -59,6 +59,7 @@ public class Map1Screen extends ScreenAdapter {
         playerController.update(delta);
         world.update(playerController.getPosition());
         world.updateEnvironment(delta);
+        skyRenderer.update(delta, world.getLightEnvironment());
         postOverlay.update(world, playerController.getCamera().position, delta);
 
         Color sky = world.getSkyColor();
@@ -115,15 +116,24 @@ public class Map1Screen extends ScreenAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {
             world.toggleNightMode();
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+            world.jumpToSolarEclipse();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+            world.jumpToMoonlessNight();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.K)) {
+            skyRenderer.triggerShootingStar();
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
             world.toggleTimePaused();
         }
         float clampedDt = Math.min(Math.max(delta, 0f), 0.1f);
         if (Gdx.input.isKeyPressed(Input.Keys.RIGHT_BRACKET)) {
-            world.advanceTime(clampedDt * 0.14f);
+            world.advanceTime(clampedDt * 0.08f);
         }
         if (Gdx.input.isKeyPressed(Input.Keys.LEFT_BRACKET)) {
-            world.advanceTime(-clampedDt * 0.14f);
+            world.advanceTime(-clampedDt * 0.08f);
         }
         return false;
     }

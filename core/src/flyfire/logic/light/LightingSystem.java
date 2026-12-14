@@ -43,7 +43,9 @@ public class LightingSystem {
 
         this.timeOfDayController = new TimeOfDayController(
             this.config.startTimeOfDay,
-            this.config.dayDurationSeconds
+            this.config.dayDurationSeconds,
+            this.config.startMoonPhase,
+            this.config.moonCycleSeconds
         );
         this.timeOfDayController.applyTo(this.lightEnvironment);
     }
@@ -98,6 +100,14 @@ public class LightingSystem {
 
     public void toggleDayNight() {
         timeOfDayController.toggleDayNight(lightEnvironment);
+    }
+
+    public void jumpToSolarEclipse() {
+        timeOfDayController.jumpToSolarEclipse(lightEnvironment);
+    }
+
+    public void jumpToMoonlessNight() {
+        timeOfDayController.jumpToMoonlessNight(lightEnvironment);
     }
 
     public boolean toggleTimePaused() {

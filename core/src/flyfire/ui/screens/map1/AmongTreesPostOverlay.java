@@ -146,6 +146,7 @@ public class AmongTreesPostOverlay implements Disposable {
         float bloomBr = 1.0f, bloomBg = 0.68f, bloomBb = 0.34f;
         float duskBoost = 0f;
         float dayLevel = 1f;
+        float eclipseLevel = 0f;
         if (lightEnv != null) {
             if (!lightEnv.getDirectionalLights().isEmpty()) {
                 LightSource sun = lightEnv.getDirectionalLights().get(0);
@@ -153,6 +154,7 @@ public class AmongTreesPostOverlay implements Disposable {
             }
             duskBoost = lightEnv.duskFactor;
             dayLevel = lightEnv.dayFactor;
+            eclipseLevel = lightEnv.eclipseFactor;
             bloomBr = lightEnv.horizonGlowColor.r;
             bloomBg = lightEnv.horizonGlowColor.g;
             bloomBb = lightEnv.horizonGlowColor.b;
@@ -162,7 +164,7 @@ public class AmongTreesPostOverlay implements Disposable {
             tmpSunWorld.set(cam3D.position).mulAdd(tmpSunDir, 250f);
             cam3D.project(tmpSunWorld);
             if (tmpSunWorld.z >= 0f && tmpSunWorld.z <= 1f) {
-                float bloomAlpha = MathUtils.clamp((sunFacing - 0.1f) * (0.42f + 0.32f * duskBoost), 0f, 0.56f);
+                float bloomAlpha = MathUtils.clamp((sunFacing - 0.1f) * (0.42f + 0.32f * duskBoost) * (1.0f - 0.45f * eclipseLevel), 0f, 0.56f);
                 float bloomSize = Math.min(orthoCamera.viewportWidth, orthoCamera.viewportHeight) * (0.65f + 0.20f * duskBoost);
                 batch.setColor(bloomBr, bloomBg, bloomBb, bloomAlpha);
                 batch.draw(

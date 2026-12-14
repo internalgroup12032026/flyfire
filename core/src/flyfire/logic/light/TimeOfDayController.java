@@ -17,7 +17,9 @@ import com.badlogic.gdx.math.MathUtils;
 public class TimeOfDayController {
 
     public static final float DEFAULT_DAY_DURATION_SECONDS = LightingConfig.DEFAULT_DAY_DURATION_SECONDS;
+    public static final float DEFAULT_MOON_CYCLE_SECONDS = LightingConfig.DEFAULT_MOON_CYCLE_SECONDS;
     public static final float DEFAULT_START_TIME = LightingConfig.DEFAULT_START_TIME;
+    public static final float DEFAULT_START_MOON_PHASE = LightingConfig.DEFAULT_START_MOON_PHASE;
 
     private static final class Keyframe {
         final float time;
@@ -128,23 +130,46 @@ public class TimeOfDayController {
             new Color(0.08f, 0.12f, 0.26f, 1f), 0.00f, 0.00f)
     };
 
+    private static final float ORBITAL_TILT_Y = 0.32f;
+
     private float timeOfDay;
+    private float moonTimeOfDay;
     private float dayDurationSeconds;
+    private float moonCycleSeconds;
+    private float lastEclipseFactor = 0f;
+    private float lastMoonVisibility = 0f;
     private boolean paused = false;
 
     public TimeOfDayController() {
-        this(DEFAULT_START_TIME, DEFAULT_DAY_DURATION_SECONDS);
+        this(
+            DEFAULT_START_TIME,
+            DEFAULT_DAY_DURATION_SECONDS,
+            DEFAULT_START_MOON_PHASE,
+            DEFAULT_MOON_CYCLE_SECONDS
+        );
     }
 
     public TimeOfDayController(float startTime, float dayDurationSeconds) {
+        this(startTime, dayDurationSeconds, DEFAULT_START_MOON_PHASE, DEFAULT_MOON_CYCLE_SECONDS);
+    }
+
+    public TimeOfDayController(
+        float startTime,
+        float dayDurationSeconds,
+        float startMoonPhase,
+        float moonCycleSeconds
+    ) {
         this.timeOfDay = normalizeTime(startTime);
         this.dayDurationSeconds = Math.max(10.0f, dayDurationSeconds);
+        this.moonTimeOfDay = normalizeTime(startMoonPhase);
+        this.moonCycleSeconds = Math.max(10.0f, moonCycleSeconds);
     }
 
     public void update(float delta, LightEnvironment env) {
         if (!paused && delta > 0f) {
             float clampedDelta = Math.min(delta, 0.1f);
             timeOfDay = normalizeTime(timeOfDay + clampedDelta / dayDurationSeconds);
+            moonTimeOfDay = normalizeTime(moonTimeOfDay + clampedDelta / moonCycleSeconds);
         }
         applyTo(env);
     }
@@ -177,54 +202,143 @@ public class TimeOfDayController {
         env.dayFactor = MathUtils.lerp(a.dayFactor, b.dayFactor, alpha);
         env.duskFactor = MathUtils.lerp(a.duskFactor, b.duskFactor, alpha);
 
+        // Quỹ đạo thực của Mặt Trời (24 phút) và Mặt Trăng (20 phút) trên cùng mặt phẳng nghiêng
+        float thetaSun = (timeOfDay - 0.25f) * MathUtils.PI2;
+        env.trueSunDir.set(MathUtils.cos(thetaSun), ORBITAL_TILT_Y, MathUtils.sin(thetaSun)).nor();
+
+        float thetaMoon = (moonTimeOfDay - 0.25f) * MathUtils.PI2;
+        env.moonDir.set(MathUtils.cos(thetaMoon), ORBITAL_TILT_Y, MathUtils.sin(thetaMoon)).nor();
+
+        // Nhật thực: Mặt Trời mọc trên chân trời và Mặt Trăng giao hội che khuất
+        float align = env.trueSunDir.dot(env.moonDir);
+        float eclipseOverlap = smoothStep(0.985f, 0.9988f, align);
+        float sunVisible = smoothStep(0.01f, 0.14f, env.trueSunDir.z);
+        float eclipse = eclipseOverlap * sunVisible;
+        env.eclipseFactor = eclipse;
+        this.lastEclipseFactor = eclipse;
+
+        float moonVis = smoothStep(-0.03f, 0.08f, env.moonDir.z);
+        env.moonVisibility = moonVis;
+        this.lastMoonVisibility = moonVis;
+
         LightSource sun = env.getLight("sun");
-        if (sun != null) {
-            sun.color.set(a.sun).lerp(b.sun, alpha);
-
-            // Góc mặt trời: 0.25 = Đông (+X), 0.50 = Đỉnh (+Z), 0.75 = Tây (-X)
-            float theta = (timeOfDay - 0.25f) * MathUtils.PI2;
-            float sunX = MathUtils.cos(theta);
-            float sunZ = MathUtils.sin(theta);
-            float sunY = 0.35f;
-
-            // Khi mặt trời lặn dưới chân trời, giữ hướng ánh trăng dịu để đồi ban đêm vẫn nổi khối
-            float horizonFactor = Math.min(1.0f, Math.abs(sunZ) / 0.10f);
-            if (sunZ >= -0.02f) {
-                sun.direction.set(sunX, sunY, Math.max(0.08f, sunZ + 0.04f)).nor();
-            } else {
-                sun.direction.set(-sunX, -sunY, Math.max(0.14f, -sunZ)).nor();
+        if (env.trueSunDir.z >= -0.02f) {
+            if (sun != null) {
+                sun.color.set(a.sun).lerp(b.sun, alpha);
+                float horizonFactor = Math.min(1.0f, Math.abs(env.trueSunDir.z) / 0.12f);
+                sun.direction.set(env.trueSunDir.x, env.trueSunDir.y, Math.max(0.06f, env.trueSunDir.z)).nor();
+                sun.intensity = MathUtils.lerp(a.sunIntensity, b.sunIntensity, alpha) * (0.55f + 0.45f * horizonFactor);
             }
-            sun.intensity = MathUtils.lerp(a.sunIntensity, b.sunIntensity, alpha) * (0.55f + 0.45f * horizonFactor);
+
+            if (eclipse > 0.001f) {
+                // Môi trường nhật thực: trời sẫm đêm chàm, chân trời tím sẫm + vầng cam đồng rực
+                env.skyZenithColor.lerp(0.03f, 0.04f, 0.14f, 1f, eclipse * 0.94f);
+                env.fogColor.lerp(0.26f, 0.14f, 0.34f, 1f, eclipse * 0.90f);
+                env.horizonGlowColor.lerp(1.00f, 0.50f, 0.20f, 1f, eclipse * 0.95f);
+                env.shadowTintColor.lerp(0.09f, 0.08f, 0.26f, 1f, eclipse * 0.92f);
+                env.ambientColor.lerp(0.20f, 0.22f, 0.44f, 1f, eclipse * 0.90f);
+                env.ambientIntensity = MathUtils.lerp(env.ambientIntensity, 0.26f, eclipse * 0.90f);
+                env.dayFactor *= (1.0f - eclipse);
+                env.duskFactor = Math.max(env.duskFactor, eclipse * 0.92f);
+                if (sun != null) {
+                    sun.color.lerp(0.95f, 0.54f, 0.34f, 1f, eclipse * 0.70f);
+                    sun.intensity *= (1.0f - 0.86f * eclipse);
+                }
+            }
+        } else {
+            // Ban đêm: phân biệt Đêm có trăng vs Đêm không trăng
+            float moonNightMix = moonVis;
+            if (moonNightMix < 0.999f) {
+                // Giảm độ sáng tổng thể khi không trăng để lộ rõ trời đêm đầy sao
+                float darkness = 1.0f - moonNightMix;
+                env.skyZenithColor.lerp(0.02f, 0.03f, 0.10f, 1f, darkness * 0.45f);
+                env.fogColor.lerp(0.05f, 0.08f, 0.18f, 1f, darkness * 0.48f);
+                env.ambientIntensity *= MathUtils.lerp(0.76f, 1.0f, moonNightMix);
+            }
+            if (sun != null) {
+                if (moonNightMix > 0.01f) {
+                    sun.color.set(0.56f, 0.70f, 1.00f, 1f);
+                    sun.direction.set(env.moonDir.x, env.moonDir.y, Math.max(0.10f, env.moonDir.z)).nor();
+                    float nightIntensity = MathUtils.lerp(a.sunIntensity, b.sunIntensity, alpha);
+                    sun.intensity = nightIntensity * (0.28f + 0.88f * moonNightMix);
+                } else {
+                    // Đêm không trăng: chỉ còn ánh sao cực dịu từ trên cao giữ silhouette đồi
+                    sun.color.set(0.36f, 0.46f, 0.78f, 1f);
+                    sun.direction.set(0.15f, 0.20f, 0.96f).nor();
+                    sun.intensity = 0.09f;
+                }
+            }
         }
     }
 
     /**
-     * Chuyển qua 4 pha chính: Sáng (10:30) → Chiều tà Cam-Tím Hồng (17:45) → Đêm (00:00) → Bình minh (06:15).
+     * Chuyển qua 4 pha chính: Sáng (10:30) → Chiều tà Cam-Tím Hồng (17:50) → Đêm có trăng (23:30) → Bình minh (06:15).
      */
     public void toggleDayNight(LightEnvironment env) {
         if (timeOfDay >= 0.33f && timeOfDay < 0.67f) {
-            timeOfDay = 0.74f; // Chiều tà hoàng hôn
+            timeOfDay = 0.745f; // Chiều tà Cam-Tím Hồng
+            moonTimeOfDay = 0.90f;
         } else if (timeOfDay >= 0.67f && timeOfDay <= 0.81f) {
-            timeOfDay = 0.00f; // Đêm
+            timeOfDay = 0.98f; // Đêm có trăng
+            moonTimeOfDay = 0.46f;
         } else if (timeOfDay > 0.81f || timeOfDay < 0.22f) {
             timeOfDay = 0.26f; // Bình minh
+            moonTimeOfDay = 0.68f;
         } else {
             timeOfDay = 0.44f; // Ban ngày
+            moonTimeOfDay = 0.12f;
         }
         applyTo(env);
     }
 
     /**
-     * Tua thời gian tiến hoặc lùi theo delta normalized ({@code 1.0f} = 24 giờ).
+     * Đưa Mặt Trời và Mặt Trăng vào đúng khoảnh khắc bắt đầu Nhật thực toàn phần (giữa trưa).
      */
-    public void advanceTime(float deltaNormalized, LightEnvironment env) {
-        timeOfDay = normalizeTime(timeOfDay + deltaNormalized);
+    public void jumpToSolarEclipse(LightEnvironment env) {
+        timeOfDay = 0.46f;
+        moonTimeOfDay = 0.4535f; // Sát rìa giao hội để thấy Mặt Trăng lướt ngang che Mặt Trời
+        applyTo(env);
+    }
+
+    /**
+     * Đưa sang Đêm không trăng (Mặt Trời và Mặt Trăng đều dưới đường chân trời).
+     */
+    public void jumpToMoonlessNight(LightEnvironment env) {
+        timeOfDay = 0.96f;
+        moonTimeOfDay = 0.92f;
+        applyTo(env);
+    }
+
+    /**
+     * Tua đồng thời cả chu kỳ Mặt Trời (24p) và Mặt Trăng (20p) theo đúng tỉ lệ tốc độ thực ({@code 6:5}).
+     */
+    public void advanceTime(float deltaNormalizedSun, LightEnvironment env) {
+        timeOfDay = normalizeTime(timeOfDay + deltaNormalizedSun);
+        float moonRatio = dayDurationSeconds / moonCycleSeconds;
+        moonTimeOfDay = normalizeTime(moonTimeOfDay + deltaNormalizedSun * moonRatio);
         applyTo(env);
     }
 
     public void setTimeOfDay(float normalizedTime, LightEnvironment env) {
         this.timeOfDay = normalizeTime(normalizedTime);
         applyTo(env);
+    }
+
+    public void setMoonTimeOfDay(float normalizedMoonTime, LightEnvironment env) {
+        this.moonTimeOfDay = normalizeTime(normalizedMoonTime);
+        applyTo(env);
+    }
+
+    public float getMoonTimeOfDay() {
+        return moonTimeOfDay;
+    }
+
+    public float getEclipseFactor() {
+        return lastEclipseFactor;
+    }
+
+    public float getMoonVisibility() {
+        return lastMoonVisibility;
     }
 
     public boolean togglePaused() {
@@ -245,10 +359,16 @@ public class TimeOfDayController {
     }
 
     public boolean isNight() {
-        return timeOfDay < 0.23f || timeOfDay > 0.78f;
+        return timeOfDay < 0.23f || timeOfDay > 0.79f;
     }
 
     public String getPhaseName() {
+        if (lastEclipseFactor >= 0.60f) {
+            return "Total Eclipse";
+        }
+        if (lastEclipseFactor >= 0.14f) {
+            return "Eclipse";
+        }
         if (timeOfDay >= 0.22f && timeOfDay < 0.31f) {
             return "Dawn";
         }
@@ -258,7 +378,12 @@ public class TimeOfDayController {
         if (timeOfDay >= 0.69f && timeOfDay <= 0.79f) {
             return "Dusk";
         }
-        return "Night";
+        return lastMoonVisibility < 0.05f ? "Night (No Moon)" : "Night (Moon)";
+    }
+
+    private static float smoothStep(float edge0, float edge1, float x) {
+        float u = MathUtils.clamp((x - edge0) / Math.max(0.0001f, edge1 - edge0), 0f, 1f);
+        return u * u * (3f - 2f * u);
     }
 
     public String getFormattedClock() {

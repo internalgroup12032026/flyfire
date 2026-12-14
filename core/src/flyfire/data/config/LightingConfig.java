@@ -13,11 +13,15 @@ import flyfire.data.manager.BugManager;
 public class LightingConfig {
 
     public static final String DEFAULT_CONFIG_PATH = "config/lighting.json";
-    public static final float DEFAULT_DAY_DURATION_SECONDS = 180.0f; // 3 phút = 1 chu kỳ Ngày/Đêm quan sát mượt
-    public static final float DEFAULT_START_TIME = 0.68f; // ~16:20 chiều tà bắt đầu đổ sang hoàng hôn cam-tím hồng
+    public static final float DEFAULT_DAY_DURATION_SECONDS = 1440.0f; // 24 phút = 1 chu kỳ mặt trời
+    public static final float DEFAULT_MOON_CYCLE_SECONDS = 1200.0f;   // 20 phút = 1 chu kỳ mặt trăng (nhanh hơn để tạo nhật thực & đêm không trăng)
+    public static final float DEFAULT_START_TIME = 0.68f;             // ~16:20 chiều tà
+    public static final float DEFAULT_START_MOON_PHASE = 0.90f;       // Khởi đầu trăng dưới đường chân trời
 
     public float dayDurationSeconds = DEFAULT_DAY_DURATION_SECONDS;
+    public float moonCycleSeconds = DEFAULT_MOON_CYCLE_SECONDS;
     public float startTimeOfDay = DEFAULT_START_TIME;
+    public float startMoonPhase = DEFAULT_START_MOON_PHASE;
     public FogConfig fog = new FogConfig();
     public TorchConfig torch = new TorchConfig();
 
@@ -44,6 +48,9 @@ public class LightingConfig {
     public void ensureDefaults() {
         if (dayDurationSeconds < 10.0f) {
             dayDurationSeconds = DEFAULT_DAY_DURATION_SECONDS;
+        }
+        if (moonCycleSeconds < 10.0f) {
+            moonCycleSeconds = DEFAULT_MOON_CYCLE_SECONDS;
         }
         if (fog == null) {
             fog = new FogConfig();

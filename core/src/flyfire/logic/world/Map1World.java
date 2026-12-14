@@ -111,6 +111,10 @@ public class Map1World {
     }
 
     public void updateEnvironment(float delta) {
+        LightEnvironment env = lightingSystem.getLightEnvironment();
+        if (env != null && delta > 0f) {
+            env.elapsedTime += Math.min(delta, 0.1f);
+        }
         TimeOfDayController tod = lightingSystem.getTimeOfDayController();
         if (tod != null && !tod.isPaused()) {
             lightingSystem.update(delta, null);
@@ -153,6 +157,14 @@ public class Map1World {
 
     public void toggleNightMode() {
         lightingSystem.toggleDayNight();
+    }
+
+    public void jumpToSolarEclipse() {
+        lightingSystem.jumpToSolarEclipse();
+    }
+
+    public void jumpToMoonlessNight() {
+        lightingSystem.jumpToMoonlessNight();
     }
 
     public boolean toggleTimePaused() {
