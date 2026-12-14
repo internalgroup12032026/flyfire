@@ -13,8 +13,8 @@ import flyfire.data.manager.BugManager;
 public class LightingConfig {
 
     public static final String DEFAULT_CONFIG_PATH = "config/lighting.json";
-    public static final float DEFAULT_DAY_DURATION_SECONDS = 1440.0f; // 24 phút = 1 ngày trong game
-    public static final float DEFAULT_START_TIME = 0.42f; // ~10:05 sáng
+    public static final float DEFAULT_DAY_DURATION_SECONDS = 180.0f; // 3 phút = 1 chu kỳ Ngày/Đêm quan sát mượt
+    public static final float DEFAULT_START_TIME = 0.68f; // ~16:20 chiều tà bắt đầu đổ sang hoàng hôn cam-tím hồng
 
     public float dayDurationSeconds = DEFAULT_DAY_DURATION_SECONDS;
     public float startTimeOfDay = DEFAULT_START_TIME;
@@ -22,9 +22,9 @@ public class LightingConfig {
     public TorchConfig torch = new TorchConfig();
 
     public static class FogConfig {
-        public float start = 340.0f;
-        public float end = 536.0f;
-        public float density = 0.0014f;
+        public float start = 42.0f;
+        public float end = 148.0f;
+        public float density = 0.0082f;
     }
 
     public static class TorchConfig {

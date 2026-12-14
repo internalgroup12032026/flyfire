@@ -89,7 +89,7 @@ public class Map1DebugOverlay {
             12f, topY - lineStep * 2f);
 
         font.draw(batch,
-            "WASD: Move | Space/Q: Up/Down | Shift: Fast | Tab: Lock | F: Walk/Fly | R: Reset | N: Day/Night | P: Pause Time | H: Debug | ESC: Menu",
+            "WASD: Move | Space/Q: Up/Down | Shift: Fast | Tab: Lock | F: Walk/Fly | [/]: Rewind/Fast Time | N: Next Phase | P: Pause | H: Debug | ESC: Menu",
             12f, 22f);
 
         batch.end();

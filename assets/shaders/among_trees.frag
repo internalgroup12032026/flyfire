@@ -12,11 +12,11 @@ uniform sampler2D u_textures[MAX_TEX];
 uniform int       u_texCount;
 uniform float     u_texScales[MAX_TEX];
 
-// ─── Lighting (Teal & Orange Stylized) ──────────────────────
+// ─── Dynamic Day / Night & Twilight Lighting ────────────────
 #define MAX_DIR_LIGHTS 2
 
 struct DirLight {
-    vec3 direction;   // vector hướng VỀ phía mặt trời
+    vec3 direction;   // vector hướng VỀ phía mặt trời / mặt trăng
     vec3 color;       // color * intensity
 };
 
@@ -24,7 +24,13 @@ uniform vec3     u_ambientColor;
 uniform int      u_dirLightCount;
 uniform DirLight u_dirLights[MAX_DIR_LIGHTS];
 
-// ─── Atmospheric & Directional Scattering Fog ───────────────
+uniform vec3     u_skyZenithColor;
+uniform vec3     u_horizonGlowColor;
+uniform vec3     u_shadowTintColor;
+uniform float    u_dayFactor;
+uniform float    u_duskFactor;
+
+// ─── Horizon Mist & Directional Scattering Fog ──────────────
 uniform vec3  u_cameraPosition;
 uniform vec3  u_fogColor;
 uniform float u_fogStart;
@@ -37,7 +43,9 @@ varying vec2 v_uv;
 
 void main() {
     vec3 N = normalize(v_worldNormal);
-    vec3 viewDir = normalize(v_worldPosition - u_cameraPosition);
+    vec3 viewVec = v_worldPosition - u_cameraPosition;
+    float camDist = length(viewVec);
+    vec3 viewDir = (camDist > 0.0001) ? (viewVec / camDist) : vec3(0.0, 1.0, 0.0);
 
     vec3 sunDir = (u_dirLightCount > 0)
         ? normalize(u_dirLights[0].direction)
@@ -46,46 +54,52 @@ void main() {
         ? u_dirLights[0].color
         : vec3(1.00, 0.62, 0.30);
 
-    // 1. Toàn bộ bề mặt dùng texture grass duy nhất (không specular gắt)
+    // 1. Nền cỏ stylized dịu mắt (giữ xanh ngọc nhẹ ban ngày, trầm ấm khi chiều tà & ban đêm)
     vec2 uv0 = v_uv * u_texScales[0];
     vec4 texCol = texture2D(u_textures[0], uv0);
+    vec3 stylizedTint = mix(vec3(0.14, 0.36, 0.42), vec3(0.18, 0.56, 0.46), u_dayFactor);
+    vec3 grassBase = mix(texCol.rgb, stylizedTint, 0.24 + 0.10 * u_duskFactor);
 
-    // Làm dịu micro-detail của grass theo phong cách Stylized / Minimalist
-    vec3 grassBase = mix(texCol.rgb, vec3(0.18, 0.56, 0.46), 0.28);
-
-    // 2. Stylized Gradient Shading + Ambient Occlusion nhẹ
+    // 2. Stylized Gradient Shading + Ambient Occlusion
     float ndotl = dot(N, sunDir);
-    float smoothDiff = smoothstep(-0.18, 0.85, ndotl);
-    float ao = 0.78 + 0.22 * clamp(N.z, 0.0, 1.0);
+    float smoothDiff = smoothstep(-0.22, 0.85, ndotl);
+    float ao = 0.76 + 0.24 * clamp(N.z, 0.0, 1.0);
 
-    // 3. Fake Subsurface Scattering (SSS) / Teal Emissive Tint ở vùng râm lạnh
-    vec3 tealGlow = vec3(0.11, 0.46, 0.48);
-    vec3 coolShadow = (u_ambientColor * 0.85 + tealGlow * 0.45) * ao;
-    vec3 warmSun = sunColor * (0.35 + 0.95 * smoothDiff);
+    // 3. Vùng bóng râm theo thời gian trong ngày (Teal ban ngày -> Tím hồng/chàm chiều tà -> Chàm đêm)
+    vec3 coolShadow = (u_ambientColor * 0.72 + u_shadowTintColor * 0.65) * ao;
+    vec3 warmSun = sunColor * (0.28 + 0.96 * smoothDiff);
 
-    // Pha nóng - lạnh (Teal ở vùng khuất sáng <-> Orange ấm ở vùng đón nắng)
-    vec3 litColor = grassBase * mix(coolShadow, warmSun + coolShadow * 0.45, smoothDiff);
-    litColor += tealGlow * (1.0 - smoothDiff) * 0.08;
+    vec3 litColor = grassBase * mix(coolShadow, warmSun + coolShadow * 0.42, smoothDiff);
+    litColor += u_shadowTintColor * (1.0 - smoothDiff) * (0.08 + 0.07 * u_duskFactor);
 
-    // 4. Backlit Silhouette nhẹ khi nhìn ngược về phía mặt trời
+    // 4. Backlit Silhouette nhẹ khi nhìn ngược hướng mặt trời
     float sunAlign = max(dot(viewDir, sunDir), 0.0);
-    float silhouette = pow(sunAlign, 3.0) * (1.0 - smoothDiff) * 0.38;
+    float silhouette = pow(sunAlign, 3.0) * (1.0 - smoothDiff) * (0.16 + 0.24 * max(u_dayFactor, u_duskFactor));
     litColor *= (1.0 - silhouette);
 
-    // 5. Atmospheric Distance Fog + Directional Light Scattering (Teal -> Orange)
-    float camDist = distance(v_worldPosition, u_cameraPosition);
-    float expFog = 1.0 - exp(-pow(camDist * max(u_fogDensity, 0.0), 1.6));
-    float rangeFog = smoothstep(max(u_fogStart * 0.72, 10.0), max(u_fogEnd, u_fogStart + 1.0), camDist);
-    float fogFactor = clamp(max(expFog, rangeFog), 0.0, 1.0);
+    // 5. Sương mù dày hơn gần đường chân trời (Horizon-Hugging Mist + Distance Fog)
+    float horizonMask = pow(1.0 - clamp(abs(viewDir.z), 0.0, 1.0), 2.8);
+    float effectiveStart = mix(max(u_fogStart, 18.0), max(u_fogStart * 0.52, 14.0), horizonMask);
+    float effectiveEnd = mix(max(u_fogEnd, effectiveStart + 20.0), max(u_fogEnd * 0.76, effectiveStart + 28.0), horizonMask);
 
-    vec3 fogCoolTeal = mix(u_fogColor, vec3(0.10, 0.36, 0.42), 0.65);
-    vec3 fogWarmOrange = vec3(0.96, 0.58, 0.28);
-    float scatter = pow(sunAlign, 2.5);
-    vec3 directionalFogColor = mix(fogCoolTeal, fogWarmOrange, scatter * 0.85);
+    float rangeFog = smoothstep(effectiveStart, effectiveEnd, camDist);
+    float expFog = 1.0 - exp(-pow(camDist * max(u_fogDensity, 0.0) * (1.0 + 0.90 * horizonMask), 1.45));
+    float horizonMist = smoothstep(26.0, 114.0, camDist) * horizonMask * (0.34 + 0.22 * u_duskFactor);
+    float fogFactor = clamp(max(max(expFog, rangeFog), horizonMist), 0.0, 1.0);
 
-    // Subtle Bloom quanh chân trời hướng mặt trời
-    litColor += fogWarmOrange * pow(sunAlign, 8.0) * fogFactor * 0.35;
+    // Đồng bộ chính xác màu sương mù với sky_dome.frag theo hướng viewDir -> đường chân trời tan liền mạch
+    vec3 horizonBase = mix(
+        u_fogColor,
+        u_horizonGlowColor,
+        pow(sunAlign, 2.2) * (0.45 + 0.45 * u_duskFactor)
+    );
+    vec3 skyTargetColor = mix(horizonBase, u_skyZenithColor, pow(clamp(viewDir.z, 0.0, 1.0), 0.55));
+    float twilightBand = horizonMask * u_duskFactor * (0.35 + 0.65 * pow(sunAlign, 1.4));
+    skyTargetColor = mix(skyTargetColor, u_horizonGlowColor, clamp(twilightBand * 0.42, 0.0, 0.58));
 
-    vec3 finalColor = mix(litColor, directionalFogColor, fogFactor);
+    // Quầng ráng chiều / tán xạ nắng hòa vào màn sương
+    litColor += u_horizonGlowColor * pow(sunAlign, 6.5) * fogFactor * (0.28 + 0.40 * u_duskFactor);
+
+    vec3 finalColor = mix(litColor, skyTargetColor, fogFactor);
     gl_FragColor = vec4(finalColor, texCol.a);
 }

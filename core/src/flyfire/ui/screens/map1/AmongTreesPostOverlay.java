@@ -143,18 +143,28 @@ public class AmongTreesPostOverlay implements Disposable {
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
         batch.begin();
 
-        if (lightEnv != null && !lightEnv.getDirectionalLights().isEmpty()) {
-            LightSource sun = lightEnv.getDirectionalLights().get(0);
-            tmpSunDir.set(sun.direction).nor();
+        float bloomBr = 1.0f, bloomBg = 0.68f, bloomBb = 0.34f;
+        float duskBoost = 0f;
+        float dayLevel = 1f;
+        if (lightEnv != null) {
+            if (!lightEnv.getDirectionalLights().isEmpty()) {
+                LightSource sun = lightEnv.getDirectionalLights().get(0);
+                tmpSunDir.set(sun.direction).nor();
+            }
+            duskBoost = lightEnv.duskFactor;
+            dayLevel = lightEnv.dayFactor;
+            bloomBr = lightEnv.horizonGlowColor.r;
+            bloomBg = lightEnv.horizonGlowColor.g;
+            bloomBb = lightEnv.horizonGlowColor.b;
         }
         float sunFacing = tmpSunDir.dot(cam3D.direction);
         if (sunFacing > 0.1f) {
             tmpSunWorld.set(cam3D.position).mulAdd(tmpSunDir, 250f);
             cam3D.project(tmpSunWorld);
             if (tmpSunWorld.z >= 0f && tmpSunWorld.z <= 1f) {
-                float bloomAlpha = MathUtils.clamp((sunFacing - 0.1f) * 0.45f, 0f, 0.38f);
-                float bloomSize = Math.min(orthoCamera.viewportWidth, orthoCamera.viewportHeight) * 0.65f;
-                batch.setColor(1.0f, 0.68f, 0.34f, bloomAlpha);
+                float bloomAlpha = MathUtils.clamp((sunFacing - 0.1f) * (0.42f + 0.32f * duskBoost), 0f, 0.56f);
+                float bloomSize = Math.min(orthoCamera.viewportWidth, orthoCamera.viewportHeight) * (0.65f + 0.20f * duskBoost);
+                batch.setColor(bloomBr, bloomBg, bloomBb, bloomAlpha);
                 batch.draw(
                     glowTexture,
                     tmpSunWorld.x - bloomSize * 0.5f,
@@ -165,6 +175,8 @@ public class AmongTreesPostOverlay implements Disposable {
             }
         }
 
+        // Dom dom diu ban ngay, ruc am vao chieu ta & sang ro nhat ban dem
+        float fireflyVisibility = MathUtils.clamp(1.18f - dayLevel * 0.72f + duskBoost * 0.25f, 0.38f, 1.25f);
         for (int i = 0; i < PARTICLE_COUNT; i++) {
             Firefly f = particles[i];
             tmpProj.set(f.x, f.y, f.z);
@@ -183,12 +195,12 @@ public class AmongTreesPostOverlay implements Disposable {
             float pulse = 0.45f + 0.55f * (0.5f + 0.5f * MathUtils.sin(elapsed * 2.4f + f.phase));
             float distFade = MathUtils.clamp(1.0f - (dist / (PARTICLE_AREA_RADIUS + 2.0f)), 0f, 1f);
             float screenSize = f.size * (14.0f / Math.max(dist, 3.0f));
-            float alpha = pulse * distFade * 0.85f;
+            float alpha = MathUtils.clamp(pulse * distFade * 0.85f * fireflyVisibility, 0f, 1f);
 
             if (f.warm) {
-                batch.setColor(1.0f, 0.72f, 0.34f, alpha);
+                batch.setColor(1.0f, 0.70f - 0.14f * duskBoost, 0.34f + 0.22f * duskBoost, alpha);
             } else {
-                batch.setColor(0.26f, 0.92f, 0.84f, alpha);
+                batch.setColor(0.28f + 0.32f * duskBoost, 0.90f - 0.34f * duskBoost, 0.84f + 0.08f * duskBoost, alpha);
             }
             batch.draw(
                 glowTexture,

@@ -68,6 +68,7 @@ core/src/flyfire/
     │   └── uiMenu.java
     ├── render/
     │   ├── ShaderProcessor.java
+    │   ├── SkyRenderer.java            # Nền bầu trời gradient động, ráng chiều & sao ban đêm khớp chân trời
     │   ├── TerrainMeshBuilder.java     # Sinh lưới 4 tam giác/tile + Edge Stitching không tường váy
     │   └── TerrainShaderRenderer.java  # Render mesh địa hình với shader & uniform ánh sáng/sương mù
     └── screens/

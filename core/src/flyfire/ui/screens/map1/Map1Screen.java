@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 
 import flyfire.app.App;
+import flyfire.ui.render.SkyRenderer;
 import flyfire.ui.screens.MenuScreen;
 
 /**
@@ -24,6 +25,7 @@ public class Map1Screen extends ScreenAdapter {
     private final Map1GameplayHud gameplayHud;
     private final Map1DebugOverlay debugOverlay;
     private final AmongTreesPostOverlay postOverlay;
+    private final SkyRenderer skyRenderer;
 
     private boolean disposed = false;
 
@@ -38,6 +40,7 @@ public class Map1Screen extends ScreenAdapter {
         this.gameplayHud = new Map1GameplayHud();
         this.debugOverlay = new Map1DebugOverlay();
         this.postOverlay = new AmongTreesPostOverlay(Map1World.DEFAULT_MAP1_SEED);
+        this.skyRenderer = new SkyRenderer();
 
         this.world.update(playerController.getPosition());
     }
@@ -49,7 +52,7 @@ public class Map1Screen extends ScreenAdapter {
 
     @Override
     public void render(float delta) {
-        if (handleActions()) {
+        if (handleActions(delta)) {
             return;
         }
 
@@ -62,7 +65,13 @@ public class Map1Screen extends ScreenAdapter {
         Gdx.gl.glClearColor(sky.r, sky.g, sky.b, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
 
+        // Ve bau troi gradient & rang chieu chan troi phia sau dia hinh
         Gdx.gl.glDisable(GL20.GL_BLEND);
+        Gdx.gl.glDisable(GL20.GL_CULL_FACE);
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glDepthMask(false);
+        skyRenderer.render(playerController.getCamera(), world.getLightEnvironment());
+
         Gdx.gl.glDepthMask(true);
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
         Gdx.gl.glDepthFunc(GL20.GL_LEQUAL);
@@ -75,11 +84,11 @@ public class Map1Screen extends ScreenAdapter {
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
 
         postOverlay.render(playerController.getCamera(), world.getLightEnvironment());
-        gameplayHud.render();
+        gameplayHud.render(world.getTimeOfDayController());
         debugOverlay.render(world, playerController);
     }
 
-    private boolean handleActions() {
+    private boolean handleActions(float delta) {
         if (app.isTransitioning()) {
             return false;
         }
@@ -108,6 +117,13 @@ public class Map1Screen extends ScreenAdapter {
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.P)) {
             world.toggleTimePaused();
+        }
+        float clampedDt = Math.min(Math.max(delta, 0f), 0.1f);
+        if (Gdx.input.isKeyPressed(Input.Keys.RIGHT_BRACKET)) {
+            world.advanceTime(clampedDt * 0.14f);
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.LEFT_BRACKET)) {
+            world.advanceTime(-clampedDt * 0.14f);
         }
         return false;
     }
@@ -138,6 +154,7 @@ public class Map1Screen extends ScreenAdapter {
         }
         disposed = true;
         playerController.dispose();
+        skyRenderer.dispose();
         postOverlay.dispose();
         gameplayHud.dispose();
         debugOverlay.dispose();

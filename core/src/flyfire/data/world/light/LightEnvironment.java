@@ -22,9 +22,14 @@ public class LightEnvironment {
     public float ambientIntensity = 0.32f;
 
     public final Color fogColor = new Color(0.53f, 0.75f, 0.92f, 1.0f);
-    public float fogStart = 95.0f;
-    public float fogEnd = 158.0f;
-    public float fogDensity = 0.0042f;
+    public final Color skyZenithColor = new Color(0.24f, 0.52f, 0.82f, 1.0f);
+    public final Color horizonGlowColor = new Color(1.00f, 0.76f, 0.52f, 1.0f);
+    public final Color shadowTintColor = new Color(0.14f, 0.42f, 0.48f, 1.0f);
+    public float dayFactor = 1.0f;
+    public float duskFactor = 0.0f;
+    public float fogStart = 42.0f;
+    public float fogEnd = 148.0f;
+    public float fogDensity = 0.0082f;
 
     private final List<LightSource> directionals = new ArrayList<LightSource>();
     private final List<LightSource> points = new ArrayList<LightSource>();
@@ -164,6 +169,11 @@ public class LightEnvironment {
         }
 
         setUniform3f(shader, "u_fogColor", fogColor.r, fogColor.g, fogColor.b);
+        setUniform3f(shader, "u_skyZenithColor", skyZenithColor.r, skyZenithColor.g, skyZenithColor.b);
+        setUniform3f(shader, "u_horizonGlowColor", horizonGlowColor.r, horizonGlowColor.g, horizonGlowColor.b);
+        setUniform3f(shader, "u_shadowTintColor", shadowTintColor.r, shadowTintColor.g, shadowTintColor.b);
+        setUniform1f(shader, "u_dayFactor", dayFactor);
+        setUniform1f(shader, "u_duskFactor", duskFactor);
         setUniform1f(shader, "u_fogStart", fogStart);
         setUniform1f(shader, "u_fogEnd", fogEnd);
         setUniform1f(shader, "u_fogDensity", fogDensity);

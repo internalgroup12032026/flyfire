@@ -38,8 +38,6 @@ public class Map1World {
     public static final String AMONG_TREES_VERT = "shaders/among_trees.vert";
     public static final String AMONG_TREES_FRAG = "shaders/among_trees.frag";
 
-    private static final Color SKY_TEAL_HORIZON = new Color(0.14f, 0.38f, 0.44f, 1.0f);
-
     private final AssetManager manager;
     private final Vector2 playerPos2D = new Vector2();
     private final List<Texture> slotTextures = new ArrayList<Texture>();
@@ -91,24 +89,14 @@ public class Map1World {
     private void configureAmongTreesAtmosphere() {
         TimeOfDayController tod = lightingSystem.getTimeOfDayController();
         if (tod != null) {
-            tod.setTimeOfDay(0.72f, lightingSystem.getLightEnvironment());
-            tod.setPaused(true);
+            tod.setPaused(false);
+            tod.applyTo(lightingSystem.getLightEnvironment());
         }
         LightEnvironment env = lightingSystem.getLightEnvironment();
-        if (env != null) {
-            env.ambientColor.set(0.16f, 0.46f, 0.50f, 1.0f);
-            env.ambientIntensity = 0.55f;
-            env.fogColor.set(SKY_TEAL_HORIZON);
-            env.fogStart = 55.0f;
-            env.fogEnd = 150.0f;
-            env.fogDensity = 0.0075f;
-
-            LightSource sun = env.getLight("sun");
-            if (sun != null) {
-                sun.direction.set(0.75f, 0.45f, 0.30f).nor();
-                sun.color.set(1.00f, 0.62f, 0.28f, 1.0f);
-                sun.intensity = 1.05f;
-            }
+        if (env != null && (env.fogEnd <= 0f || env.fogEnd > 240f)) {
+            env.fogStart = 42.0f;
+            env.fogEnd = 148.0f;
+            env.fogDensity = 0.0082f;
         }
     }
 
@@ -169,6 +157,13 @@ public class Map1World {
 
     public boolean toggleTimePaused() {
         return lightingSystem.toggleTimePaused();
+    }
+
+    public void advanceTime(float deltaNormalized) {
+        TimeOfDayController tod = lightingSystem.getTimeOfDayController();
+        if (tod != null) {
+            tod.advanceTime(deltaNormalized, lightingSystem.getLightEnvironment());
+        }
     }
 
     public Color getSkyColor() {
