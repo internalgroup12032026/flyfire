@@ -62,18 +62,18 @@ public class TimeOfDayController {
     }
 
     private static final Keyframe[] KEYFRAMES = new Keyframe[] {
-        // 00:00 Đêm sâu — trời chàm tím đậm, ánh trăng bạc dịu giữ khối đồi
+        // 00:00 Đêm sâu — đen tuyền pha xanh ngọc lam sâu
         new Keyframe(0.00f,
-            new Color(0.03f, 0.05f, 0.14f, 1f), new Color(0.09f, 0.13f, 0.28f, 1f), new Color(0.24f, 0.34f, 0.62f, 1f),
-            new Color(0.54f, 0.68f, 0.98f, 1f), 0.34f,
-            new Color(0.24f, 0.32f, 0.56f, 1f), 0.34f,
-            new Color(0.08f, 0.12f, 0.26f, 1f), 0.00f, 0.00f),
-        // 04:48 Khuya muộn
+            new Color(0.01f, 0.03f, 0.04f, 1f), new Color(0.03f, 0.11f, 0.14f, 1f), new Color(0.08f, 0.30f, 0.36f, 1f),
+            new Color(0.36f, 0.76f, 0.84f, 1f), 0.34f,
+            new Color(0.10f, 0.28f, 0.34f, 1f), 0.30f,
+            new Color(0.02f, 0.09f, 0.12f, 1f), 0.00f, 0.00f),
+        // 04:48 Khuya muộn — đen xanh ngọc chuyển dần bình minh
         new Keyframe(0.20f,
-            new Color(0.06f, 0.08f, 0.20f, 1f), new Color(0.20f, 0.18f, 0.36f, 1f), new Color(0.42f, 0.30f, 0.54f, 1f),
-            new Color(0.60f, 0.68f, 0.94f, 1f), 0.28f,
-            new Color(0.28f, 0.34f, 0.56f, 1f), 0.34f,
-            new Color(0.11f, 0.14f, 0.30f, 1f), 0.08f, 0.25f),
+            new Color(0.02f, 0.05f, 0.08f, 1f), new Color(0.06f, 0.16f, 0.20f, 1f), new Color(0.18f, 0.34f, 0.38f, 1f),
+            new Color(0.46f, 0.78f, 0.86f, 1f), 0.28f,
+            new Color(0.14f, 0.30f, 0.36f, 1f), 0.32f,
+            new Color(0.04f, 0.12f, 0.16f, 1f), 0.08f, 0.25f),
         // 06:00 Bình minh — hồng phấn & vàng mơ
         new Keyframe(0.25f,
             new Color(0.26f, 0.36f, 0.62f, 1f), new Color(0.88f, 0.56f, 0.54f, 1f), new Color(1.00f, 0.68f, 0.42f, 1f),
@@ -98,39 +98,40 @@ public class TimeOfDayController {
             new Color(1.00f, 0.80f, 0.52f, 1f), 0.96f,
             new Color(0.52f, 0.62f, 0.74f, 1f), 0.52f,
             new Color(0.18f, 0.38f, 0.50f, 1f), 0.85f, 0.35f),
-        // 16:48 Chiều tà — cam đào hòa tím hồng bắt đầu rõ nét
+        // 16:48 Chiều tà — nắng cam ấm rõ nét
         new Keyframe(0.70f,
-            new Color(0.30f, 0.24f, 0.54f, 1f), new Color(0.92f, 0.48f, 0.52f, 1f), new Color(1.00f, 0.56f, 0.22f, 1f),
-            new Color(1.00f, 0.58f, 0.32f, 1f), 0.94f,
-            new Color(0.56f, 0.42f, 0.60f, 1f), 0.50f,
-            new Color(0.24f, 0.22f, 0.46f, 1f), 0.52f, 0.90f),
-        // 18:00 Hoàng hôn rực — Cam cháy phối Tím Hồng đậm chất chiều tà
+            new Color(0.30f, 0.24f, 0.48f, 1f), new Color(0.96f, 0.52f, 0.32f, 1f), new Color(1.00f, 0.54f, 0.16f, 1f),
+            new Color(1.00f, 0.56f, 0.22f, 1f), 0.94f,
+            new Color(0.62f, 0.42f, 0.44f, 1f), 0.50f,
+            new Color(0.26f, 0.20f, 0.36f, 1f), 0.52f, 0.90f),
+        // 18:00 Hoàng hôn rực — Cam cháy đậm ấm áp
         new Keyframe(0.75f,
-            new Color(0.24f, 0.14f, 0.40f, 1f), new Color(0.84f, 0.38f, 0.56f, 1f), new Color(1.00f, 0.46f, 0.18f, 1f),
-            new Color(1.00f, 0.46f, 0.32f, 1f), 0.84f,
-            new Color(0.52f, 0.32f, 0.56f, 1f), 0.46f,
-            new Color(0.26f, 0.17f, 0.42f, 1f), 0.28f, 1.00f),
-        // 19:00 Chạng vạng tím hồng
+            new Color(0.24f, 0.15f, 0.34f, 1f), new Color(0.94f, 0.44f, 0.24f, 1f), new Color(1.00f, 0.44f, 0.12f, 1f),
+            new Color(1.00f, 0.48f, 0.18f, 1f), 0.84f,
+            new Color(0.58f, 0.34f, 0.38f, 1f), 0.46f,
+            new Color(0.28f, 0.17f, 0.32f, 1f), 0.28f, 1.00f),
+        // 19:00 Chạng vạng cam sẫm chuyển đêm
         new Keyframe(0.79f,
-            new Color(0.12f, 0.10f, 0.28f, 1f), new Color(0.50f, 0.24f, 0.46f, 1f), new Color(0.88f, 0.36f, 0.46f, 1f),
-            new Color(0.88f, 0.46f, 0.62f, 1f), 0.50f,
-            new Color(0.36f, 0.26f, 0.48f, 1f), 0.38f,
-            new Color(0.16f, 0.14f, 0.34f, 1f), 0.10f, 0.72f),
-        // 20:24 Đầu đêm
+            new Color(0.12f, 0.10f, 0.25f, 1f), new Color(0.60f, 0.28f, 0.26f, 1f), new Color(0.94f, 0.38f, 0.20f, 1f),
+            new Color(0.92f, 0.44f, 0.26f, 1f), 0.50f,
+            new Color(0.38f, 0.24f, 0.36f, 1f), 0.38f,
+            new Color(0.18f, 0.13f, 0.28f, 1f), 0.10f, 0.72f),
+        // 20:24 Đầu đêm — đen pha xanh ngọc lam
         new Keyframe(0.85f,
-            new Color(0.05f, 0.07f, 0.18f, 1f), new Color(0.16f, 0.15f, 0.32f, 1f), new Color(0.34f, 0.30f, 0.56f, 1f),
-            new Color(0.56f, 0.68f, 0.96f, 1f), 0.34f,
-            new Color(0.24f, 0.30f, 0.54f, 1f), 0.34f,
-            new Color(0.09f, 0.12f, 0.28f, 1f), 0.00f, 0.12f),
-        // 24:00 Vòng lại đêm khuya
+            new Color(0.02f, 0.05f, 0.07f, 1f), new Color(0.05f, 0.14f, 0.18f, 1f), new Color(0.12f, 0.32f, 0.38f, 1f),
+            new Color(0.40f, 0.78f, 0.86f, 1f), 0.34f,
+            new Color(0.12f, 0.28f, 0.34f, 1f), 0.32f,
+            new Color(0.03f, 0.10f, 0.14f, 1f), 0.00f, 0.12f),
+        // 24:00 Vòng lại đêm khuya — đen tuyền pha xanh ngọc lam sâu
         new Keyframe(1.00f,
-            new Color(0.03f, 0.05f, 0.14f, 1f), new Color(0.09f, 0.13f, 0.28f, 1f), new Color(0.24f, 0.34f, 0.62f, 1f),
-            new Color(0.54f, 0.68f, 0.98f, 1f), 0.34f,
-            new Color(0.24f, 0.32f, 0.56f, 1f), 0.34f,
-            new Color(0.08f, 0.12f, 0.26f, 1f), 0.00f, 0.00f)
+            new Color(0.01f, 0.03f, 0.04f, 1f), new Color(0.03f, 0.11f, 0.14f, 1f), new Color(0.08f, 0.30f, 0.36f, 1f),
+            new Color(0.36f, 0.76f, 0.84f, 1f), 0.34f,
+            new Color(0.10f, 0.28f, 0.34f, 1f), 0.30f,
+            new Color(0.02f, 0.09f, 0.12f, 1f), 0.00f, 0.00f)
     };
 
     private static final float ORBITAL_TILT_Y = 0.32f;
+    private static final float TWILIGHT_FLASH_DURATION = 3.0f;
 
     private float timeOfDay;
     private float moonTimeOfDay;
@@ -138,6 +139,8 @@ public class TimeOfDayController {
     private float moonCycleSeconds;
     private float lastEclipseFactor = 0f;
     private float lastMoonVisibility = 0f;
+    private float prevSunZ = Float.NaN;
+    private float twilightFlashRemaining = 0f;
     private boolean paused = false;
 
     public TimeOfDayController() {
@@ -166,8 +169,11 @@ public class TimeOfDayController {
     }
 
     public void update(float delta, LightEnvironment env) {
-        if (!paused && delta > 0f) {
-            float clampedDelta = Math.min(delta, 0.1f);
+        float clampedDelta = (delta > 0f) ? Math.min(delta, 0.1f) : 0f;
+        if (twilightFlashRemaining > 0f && clampedDelta > 0f) {
+            twilightFlashRemaining = Math.max(0f, twilightFlashRemaining - clampedDelta);
+        }
+        if (!paused && clampedDelta > 0f) {
             timeOfDay = normalizeTime(timeOfDay + clampedDelta / dayDurationSeconds);
             moonTimeOfDay = normalizeTime(moonTimeOfDay + clampedDelta / moonCycleSeconds);
         }
@@ -217,58 +223,103 @@ public class TimeOfDayController {
         env.eclipseFactor = eclipse;
         this.lastEclipseFactor = eclipse;
 
+        // Kích hoạt chói sáng bất thường ~3s đúng lúc vừa bình minh (vượt chân trời đi lên) hoặc hoàng hôn tàn (chìm xuống chân trời)
+        float curSunZ = env.trueSunDir.z;
+        if (!Float.isNaN(prevSunZ)) {
+            boolean crossedDawn = (prevSunZ < 0.0f && curSunZ >= 0.0f);
+            boolean crossedDuskEnd = (prevSunZ > 0.0f && curSunZ <= 0.0f);
+            if ((crossedDawn || crossedDuskEnd) && eclipse < 0.5f) {
+                twilightFlashRemaining = TWILIGHT_FLASH_DURATION;
+            }
+        }
+        prevSunZ = curSunZ;
+
+        if (twilightFlashRemaining > 0f) {
+            float p = 1.0f - (twilightFlashRemaining / TWILIGHT_FLASH_DURATION);
+            float rise = smoothStep(0.0f, 0.22f, p);
+            float fall = 1.0f - smoothStep(0.35f, 1.0f, p);
+            env.twilightFlashFactor = rise * fall * (1.0f - eclipse);
+        } else {
+            env.twilightFlashFactor = 0.0f;
+        }
+
         float moonVis = smoothStep(-0.03f, 0.08f, env.moonDir.z);
         env.moonVisibility = moonVis;
         this.lastMoonVisibility = moonVis;
 
-        LightSource sun = env.getLight("sun");
-        if (env.trueSunDir.z >= -0.02f) {
-            if (sun != null) {
-                sun.color.set(a.sun).lerp(b.sun, alpha);
-                float horizonFactor = Math.min(1.0f, Math.abs(env.trueSunDir.z) / 0.12f);
-                sun.direction.set(env.trueSunDir.x, env.trueSunDir.y, Math.max(0.06f, env.trueSunDir.z)).nor();
-                sun.intensity = MathUtils.lerp(a.sunIntensity, b.sunIntensity, alpha) * (0.55f + 0.45f * horizonFactor);
-            }
+        // Chuyển pha mượt giữa Mặt Trời ("sun") và Mặt Trăng ("moon") độc lập, không dùng nguồn sáng đỉnh đầu ban đêm
+        float sunBlend = smoothStep(-0.08f, 0.08f, env.trueSunDir.z);
+        float moonBlend = smoothStep(-0.08f, 0.08f, env.moonDir.z);
+        float nightWeight = 1.0f - sunBlend;
 
-            if (eclipse > 0.001f) {
-                // Môi trường nhật thực: trời sẫm đêm chàm, chân trời tím sẫm + vầng cam đồng rực
-                env.skyZenithColor.lerp(0.03f, 0.04f, 0.14f, 1f, eclipse * 0.94f);
-                env.fogColor.lerp(0.26f, 0.14f, 0.34f, 1f, eclipse * 0.90f);
-                env.horizonGlowColor.lerp(1.00f, 0.50f, 0.20f, 1f, eclipse * 0.95f);
-                env.shadowTintColor.lerp(0.09f, 0.08f, 0.26f, 1f, eclipse * 0.92f);
-                env.ambientColor.lerp(0.20f, 0.22f, 0.44f, 1f, eclipse * 0.90f);
-                env.ambientIntensity = MathUtils.lerp(env.ambientIntensity, 0.26f, eclipse * 0.90f);
-                env.dayFactor *= (1.0f - eclipse);
-                env.duskFactor = Math.max(env.duskFactor, eclipse * 0.92f);
-                if (sun != null) {
-                    sun.color.lerp(0.95f, 0.54f, 0.34f, 1f, eclipse * 0.70f);
-                    sun.intensity *= (1.0f - 0.86f * eclipse);
-                }
-            }
-        } else {
-            // Ban đêm: phân biệt Đêm có trăng vs Đêm không trăng
-            float moonNightMix = moonVis;
-            if (moonNightMix < 0.999f) {
-                // Giảm độ sáng tổng thể khi không trăng để lộ rõ trời đêm đầy sao
-                float darkness = 1.0f - moonNightMix;
-                env.skyZenithColor.lerp(0.02f, 0.03f, 0.10f, 1f, darkness * 0.45f);
-                env.fogColor.lerp(0.05f, 0.08f, 0.18f, 1f, darkness * 0.48f);
-                env.ambientIntensity *= MathUtils.lerp(0.76f, 1.0f, moonNightMix);
-            }
-            if (sun != null) {
-                if (moonNightMix > 0.01f) {
-                    sun.color.set(0.56f, 0.70f, 1.00f, 1f);
-                    sun.direction.set(env.moonDir.x, env.moonDir.y, Math.max(0.10f, env.moonDir.z)).nor();
-                    float nightIntensity = MathUtils.lerp(a.sunIntensity, b.sunIntensity, alpha);
-                    sun.intensity = nightIntensity * (0.28f + 0.88f * moonNightMix);
-                } else {
-                    // Đêm không trăng: chỉ còn ánh sao cực dịu từ trên cao giữ silhouette đồi
-                    sun.color.set(0.36f, 0.46f, 0.78f, 1f);
-                    sun.direction.set(0.15f, 0.20f, 0.96f).nor();
-                    sun.intensity = 0.09f;
-                }
-            }
+        LightSource sun = env.getLight("sun");
+        if (sun == null) {
+            sun = LightSource.directional("sun", 0.65f, 0.45f, 0.62f, new Color(1f, 0.95f, 0.86f, 1f), 0f);
+            env.addLight(sun);
         }
+        LightSource moon = env.getLight("moon");
+        if (moon == null) {
+            moon = LightSource.directional("moon", -0.65f, 0.45f, 0.62f, new Color(0.56f, 0.70f, 1.0f, 1f), 0f);
+            env.addLight(moon);
+        }
+
+        float keyframeLightIntensity = MathUtils.lerp(a.sunIntensity, b.sunIntensity, alpha);
+
+        // 1. Nguồn sáng Mặt Trời độc lập: giảm dần về 0 qua smoothstep(-0.08, +0.08, trueSunDir.z)
+        sun.color.set(a.sun).lerp(b.sun, alpha);
+        sun.direction.set(env.trueSunDir.x, env.trueSunDir.y, Math.max(0.04f, env.trueSunDir.z)).nor();
+        float sunElevBoost = 0.62f + 0.38f * smoothStep(0.0f, 0.22f, env.trueSunDir.z);
+        sun.intensity = keyframeLightIntensity * sunElevBoost * sunBlend;
+
+        // Hiệu ứng Nhật thực (giảm cường độ nắng & sẫm bầu trời mượt theo eclipse)
+        if (eclipse > 0.001f) {
+            env.skyZenithColor.lerp(0.03f, 0.04f, 0.14f, 1f, eclipse * 0.94f);
+            env.fogColor.lerp(0.26f, 0.14f, 0.34f, 1f, eclipse * 0.90f);
+            env.horizonGlowColor.lerp(1.00f, 0.50f, 0.20f, 1f, eclipse * 0.95f);
+            env.shadowTintColor.lerp(0.09f, 0.08f, 0.26f, 1f, eclipse * 0.92f);
+            env.ambientColor.lerp(0.20f, 0.22f, 0.44f, 1f, eclipse * 0.90f);
+            env.ambientIntensity = MathUtils.lerp(env.ambientIntensity, 0.26f, eclipse * 0.90f);
+            env.dayFactor *= (1.0f - eclipse);
+            env.duskFactor = Math.max(env.duskFactor, eclipse * 0.92f);
+            sun.color.lerp(0.95f, 0.54f, 0.34f, 1f, eclipse * 0.70f);
+            sun.intensity *= (1.0f - 0.86f * eclipse);
+        }
+
+        // 2. Nguồn sáng Mặt Trăng độc lập: tông xanh ngọc lam dịu, chỉ chiếu khi Trăng ở trên chân trời
+        moon.color.set(0.42f, 0.80f, 0.90f, 1f);
+        moon.direction.set(env.moonDir.x, env.moonDir.y, Math.max(0.06f, env.moonDir.z)).nor();
+        float moonNightFactor = nightWeight * (1.0f - eclipse);
+        moon.intensity = 0.42f * moonBlend * moonNightFactor;
+
+        // Đêm không trăng: giảm độ sáng về tông đen sâu pha xanh ngọc lam (không dùng nguồn sáng đỉnh đầu)
+        float moonlessDarkness = nightWeight * (1.0f - moonVis);
+        if (moonlessDarkness > 0.001f) {
+            env.skyZenithColor.lerp(0.005f, 0.015f, 0.022f, 1f, moonlessDarkness * 0.55f);
+            env.fogColor.lerp(0.015f, 0.055f, 0.075f, 1f, moonlessDarkness * 0.52f);
+            env.ambientIntensity *= MathUtils.lerp(1.0f, 0.72f, moonlessDarkness);
+        }
+
+        // 3. Sương mù biến thiên theo chu kỳ Ngày / Đêm:
+        //    Bình minh & Hoàng hôn: sương dày; Ban ngày: sương rất nhẹ/thoáng; Ban đêm: sương tăng trở lại
+        float twilightWeight = MathUtils.clamp(env.duskFactor, 0f, 1f);
+        float clearDayWeight = MathUtils.clamp(env.dayFactor * (1.0f - twilightWeight), 0f, 1f);
+        float nightFogWeight = MathUtils.clamp(1.0f - clearDayWeight - twilightWeight, 0f, 1f);
+        float weightSum = Math.max(0.0001f, clearDayWeight + twilightWeight + nightFogWeight);
+        clearDayWeight /= weightSum;
+        twilightWeight /= weightSum;
+        nightFogWeight /= weightSum;
+
+        float baseStart = env.baseFogStart > 0f ? env.baseFogStart : 42.0f;
+        float baseEnd = env.baseFogEnd > 0f ? env.baseFogEnd : 148.0f;
+        float baseDensity = env.baseFogDensity > 0f ? env.baseFogDensity : 0.0082f;
+
+        float densityScale = clearDayWeight * 0.36f + twilightWeight * 1.72f + nightFogWeight * 1.42f;
+        float startScale = clearDayWeight * 1.65f + twilightWeight * 0.60f + nightFogWeight * 0.72f;
+        float endScale = clearDayWeight * 1.58f + twilightWeight * 0.72f + nightFogWeight * 0.82f;
+
+        env.fogDensity = baseDensity * densityScale;
+        env.fogStart = baseStart * startScale;
+        env.fogEnd = Math.max(env.fogStart + 24.0f, baseEnd * endScale);
     }
 
     /**

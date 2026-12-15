@@ -16,6 +16,7 @@ import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
 import flyfire.app.App;
 import flyfire.logic.world.Map1World;
+import flyfire.render.world.TerrainMeshBuilder;
 import flyfire.ui.loading.LoadingStage;
 
 /**
@@ -65,7 +66,7 @@ public class Map1LoadingScreen extends ScreenAdapter {
     public void show() {
         viewport.apply();
         if (world == null) {
-            world = new Map1World(manager, presetId);
+            world = new Map1World(presetId, TerrainMeshBuilder::build);
             world.updateBudget(spawnPos, 0);
             initialPendingChunks = Math.max(1, world.getPendingChunkCount());
         }

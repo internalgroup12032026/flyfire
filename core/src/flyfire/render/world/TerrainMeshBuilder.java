@@ -1,4 +1,4 @@
-package flyfire.ui.render;
+package flyfire.render.world;
 
 import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.VertexAttribute;
@@ -15,11 +15,18 @@ import flyfire.data.world.chunk.Chunk;
  */
 public class TerrainMeshBuilder {
 
-    // Bitmask 2-bit mỗi cạnh: 0 = giữ nguyên, 1 = stride 4 (HIGH->MED / MED->LOW), 2 = stride 16 (HIGH->LOW)
-    public static final int SHIFT_SOUTH = 0;
-    public static final int SHIFT_NORTH = 2;
-    public static final int SHIFT_WEST  = 4;
-    public static final int SHIFT_EAST  = 6;
+    // Bitmask 2-bit mỗi cạnh: tham chiếu hằng số chuẩn từ Chunk
+    public static final int SHIFT_SOUTH = Chunk.SHIFT_SOUTH;
+    public static final int SHIFT_NORTH = Chunk.SHIFT_NORTH;
+    public static final int SHIFT_WEST  = Chunk.SHIFT_WEST;
+    public static final int SHIFT_EAST  = Chunk.SHIFT_EAST;
+
+    /**
+     * Tiện ích khớp chữ ký {@link flyfire.data.world.chunk.ChunkMeshFactory} để truyền từ tầng render/ui xuống logic.
+     */
+    public static Mesh build(Chunk chunk, int lod, int stitchMask) {
+        return new TerrainMeshBuilder(chunk).buildMesh(lod, stitchMask);
+    }
 
     private final Chunk chunk;
 

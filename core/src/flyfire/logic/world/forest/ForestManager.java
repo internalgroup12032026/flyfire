@@ -9,6 +9,7 @@ import java.util.Map;
 import com.badlogic.gdx.graphics.Camera;
 
 import flyfire.data.world.forest.ForestPlacement;
+import flyfire.data.world.forest.ForestPropSpec;
 import flyfire.logic.world.terrain.TerrainGenerator;
 
 /**
@@ -18,6 +19,8 @@ public class ForestManager {
 
     private static final int FOREST_CHUNK_RADIUS = 8; // ~128m xung quanh nguoi choi
     private static final float MAX_RENDER_DIST_SQ = 152f * 152f;
+    private static final float MAX_GRASS_RENDER_DIST_SQ = 62f * 62f;
+    private static final float MAX_PEBBLE_RENDER_DIST_SQ = 38f * 38f;
 
     private final ForestGenerator generator;
     private final Map<Long, List<ForestPlacement>> chunkForests = new HashMap<Long, List<ForestPlacement>>();
@@ -86,7 +89,15 @@ public class ForestManager {
                 ForestPlacement p = list.get(i);
                 float dx = p.x - camX;
                 float dy = p.y - camY;
-                if (dx * dx + dy * dy > MAX_RENDER_DIST_SQ) {
+                float maxDistSq;
+                if (p.spec.kind == ForestPropSpec.Kind.GRASS) {
+                    maxDistSq = MAX_GRASS_RENDER_DIST_SQ;
+                } else if (p.spec.kind == ForestPropSpec.Kind.PEBBLE) {
+                    maxDistSq = MAX_PEBBLE_RENDER_DIST_SQ;
+                } else {
+                    maxDistSq = MAX_RENDER_DIST_SQ;
+                }
+                if (dx * dx + dy * dy > maxDistSq) {
                     continue;
                 }
                 float halfH = p.spec.modelHeight * p.scale * 0.5f;

@@ -1,8 +1,8 @@
 package flyfire.logic.world;
 
 import flyfire.data.world.chunk.Chunk;
+import flyfire.data.world.chunk.ChunkMeshFactory;
 
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -12,18 +12,12 @@ import java.util.PriorityQueue;
 
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.Mesh;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Disposable;
 
 import flyfire.data.world.Seed;
-import flyfire.logic.world.terrain.TerrainGenerator;
-import flyfire.data.world.terrain.TerrainMaterial;
-import flyfire.ui.render.TerrainMeshBuilder;
 import flyfire.data.world.terrain.TerrainPreset;
-import flyfire.ui.render.TerrainShaderRenderer;
-import flyfire.data.world.light.LightEnvironment;
+import flyfire.logic.world.terrain.TerrainGenerator;
 
 public class ChunkManager implements Disposable {
     public static final int DEFAULT_BUILD_BUDGET = 3;
@@ -50,6 +44,7 @@ public class ChunkManager implements Disposable {
 
     private final long seed;
     private final TerrainGenerator terrainGenerator;
+    private final ChunkMeshFactory meshFactory;
 
     private int buildBudgetPerFrame = DEFAULT_BUILD_BUDGET;
     private final PriorityQueue<ChunkBuildTask> generateQueue =
@@ -78,16 +73,21 @@ public class ChunkManager implements Disposable {
     public HashMap<Long, HashMap<Long, Chunk>> chunkManager;
 
     public ChunkManager() {
-        this(new Seed().id, null);
+        this(new Seed().id, null, null);
     }
 
     public ChunkManager(long seed) {
-        this(seed, null);
+        this(seed, null, null);
     }
 
     public ChunkManager(long seed, TerrainPreset preset) {
+        this(seed, preset, null);
+    }
+
+    public ChunkManager(long seed, TerrainPreset preset, ChunkMeshFactory meshFactory) {
         this.seed = seed;
         this.terrainGenerator = new TerrainGenerator(seed, preset);
+        this.meshFactory = meshFactory;
         this.chunkManager = new HashMap<Long, HashMap<Long, Chunk>>();
     }
 
@@ -173,10 +173,10 @@ public class ChunkManager implements Disposable {
         int west = edgeStitchCode(chunkX - 1, chunkY, lod);
         int east = edgeStitchCode(chunkX + 1, chunkY, lod);
 
-        return (south << TerrainMeshBuilder.SHIFT_SOUTH)
-            | (north << TerrainMeshBuilder.SHIFT_NORTH)
-            | (west << TerrainMeshBuilder.SHIFT_WEST)
-            | (east << TerrainMeshBuilder.SHIFT_EAST);
+        return (south << Chunk.SHIFT_SOUTH)
+            | (north << Chunk.SHIFT_NORTH)
+            | (west << Chunk.SHIFT_WEST)
+            | (east << Chunk.SHIFT_EAST);
     }
 
     private int edgeStitchCode(long neighborX, long neighborY, int selfLod) {
@@ -218,9 +218,8 @@ public class ChunkManager implements Disposable {
         if (!chunk.isHeightGenerated(lod)) {
             terrainGenerator.generate(chunk, lod);
         }
-        if (chunk.getMesh(lod) == null || chunk.getMeshStitchMask(lod) != stitchMask) {
-            TerrainMeshBuilder builder = new TerrainMeshBuilder(chunk);
-            chunk.setMesh(lod, builder.buildMesh(lod, stitchMask), stitchMask);
+        if (meshFactory != null && (chunk.getMesh(lod) == null || chunk.getMeshStitchMask(lod) != stitchMask)) {
+            chunk.setMesh(lod, meshFactory.build(chunk, lod, stitchMask), stitchMask);
         }
     }
 
@@ -267,68 +266,21 @@ public class ChunkManager implements Disposable {
         }
     }
 
-    public void render(
-        TerrainShaderRenderer renderer,
-        TerrainMaterial material,
-        List<Texture> textures,
-        LightEnvironment lightEnv,
-        Camera camera
-    ) {
+    /**
+     * Lọc frustum culling các chunk đang hiển thị vào {@code out} và cập nhật thống kê LOD.
+     */
+    public List<Chunk> collectVisible(Camera camera, List<Chunk> out) {
+        out.clear();
         lastRenderedCount = 0;
         lastRenderedHigh = 0;
         lastRenderedMedium = 0;
         lastRenderedLow = 0;
 
-        if (loadedChunkCount == 0) {
-            return;
+        if (loadedChunkCount == 0 || camera == null) {
+            return out;
         }
 
-        renderer.begin(camera, material, textures, lightEnv);
-        renderVisibleChunks(renderer, camera);
-        renderer.end();
-    }
-
-    public void render(TerrainShaderRenderer renderer, Texture singleTexture, Camera camera) {
-        render(renderer, null, Collections.singletonList(singleTexture), null, camera);
-    }
-
-    /**
-     * Render các chunk địa hình đang nhìn thấy bằng shader che sáng (cho pass God-Rays).
-     */
-    public void renderOcclusion(ShaderProgram occluderShader, Camera camera) {
-        if (loadedChunkCount == 0 || occluderShader == null || camera == null) {
-            return;
-        }
         float halfSize = SIZE * 0.5f;
-        for (HashMap<Long, Chunk> column : chunkManager.values()) {
-            for (Chunk chunk : column.values()) {
-                Mesh mesh = chunk.getCurrentMesh();
-                if (mesh == null) {
-                    continue;
-                }
-                float centerX = (float) chunk.getWorldOriginX() + halfSize;
-                float centerY = (float) chunk.getWorldOriginY() + halfSize;
-                float minZ = Float.isInfinite(chunk.minHeight) ? -100f : chunk.minHeight;
-                float maxZ = Float.isInfinite(chunk.maxHeight) ? 250f : chunk.maxHeight;
-                float centerZ = (minZ + maxZ) * 0.5f;
-                float halfZ = Math.max((maxZ - minZ) * 0.5f, 1f) + 2f;
-
-                if (!camera.frustum.boundsInFrustum(centerX, centerY, centerZ, halfSize, halfSize, halfZ)) {
-                    continue;
-                }
-                occluderShader.setUniformMatrix("u_worldTrans", chunk.worldTransform);
-                mesh.render(occluderShader, com.badlogic.gdx.graphics.GL20.GL_TRIANGLES);
-            }
-        }
-    }
-
-    public TerrainGenerator getTerrainGenerator() {
-        return terrainGenerator;
-    }
-
-    private void renderVisibleChunks(TerrainShaderRenderer renderer, Camera camera) {
-        float halfSize = SIZE * 0.5f;
-
         for (HashMap<Long, Chunk> column : chunkManager.values()) {
             for (Chunk chunk : column.values()) {
                 Mesh mesh = chunk.getCurrentMesh();
@@ -347,13 +299,7 @@ public class ChunkManager implements Disposable {
                     continue;
                 }
 
-                renderer.renderChunk(
-                    mesh,
-                    chunk.worldTransform,
-                    chunk.getWorldOriginX(),
-                    chunk.getWorldOriginY()
-                );
-
+                out.add(chunk);
                 lastRenderedCount++;
                 if (chunk.currentLOD == Chunk.LOD_HIGH) {
                     lastRenderedHigh++;
@@ -364,6 +310,11 @@ public class ChunkManager implements Disposable {
                 }
             }
         }
+        return out;
+    }
+
+    public TerrainGenerator getTerrainGenerator() {
+        return terrainGenerator;
     }
 
     public void transPos(Vector2 pos) {

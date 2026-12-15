@@ -1,6 +1,9 @@
-package flyfire.ui.render;
+package flyfire.render.world;
 
+import flyfire.data.world.chunk.Chunk;
 import flyfire.data.world.terrain.TerrainMaterial;
+import flyfire.render.shader.ShaderCatalog;
+import flyfire.render.shader.ShaderProcessor;
 
 import java.util.Collections;
 import java.util.List;
@@ -44,8 +47,8 @@ public class TerrainShaderRenderer implements Disposable {
 
     public TerrainShaderRenderer() {
         this(
-            TerrainMaterial.DEFAULT_VERTEX_SHADER,
-            TerrainMaterial.DEFAULT_FRAGMENT_SHADER
+            ShaderCatalog.TERRAIN_AMONG_TREES_VERT,
+            ShaderCatalog.TERRAIN_AMONG_TREES_FRAG
         );
     }
 
@@ -200,6 +203,56 @@ public class TerrainShaderRenderer implements Disposable {
         // Trả active texture unit về 0 để SpriteBatch (HUD 2D) bind đúng texture
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
         rendering = false;
+    }
+
+    /**
+     * Render danh sách các chunk đã qua frustum culling trong một lượt {@link #begin}/{@link #end}.
+     */
+    public void renderChunks(
+        Camera camera,
+        TerrainMaterial material,
+        List<Texture> textures,
+        LightEnvironment lightEnv,
+        List<Chunk> visibleChunks
+    ) {
+        if (visibleChunks == null || visibleChunks.isEmpty()) {
+            return;
+        }
+        begin(camera, material, textures, lightEnv);
+        for (int i = 0; i < visibleChunks.size(); i++) {
+            Chunk chunk = visibleChunks.get(i);
+            Mesh mesh = chunk.getCurrentMesh();
+            if (mesh == null) {
+                continue;
+            }
+            renderChunk(
+                mesh,
+                chunk.worldTransform,
+                chunk.getWorldOriginX(),
+                chunk.getWorldOriginY()
+            );
+        }
+        end();
+    }
+
+    /**
+     * Render pass che sáng cho God-Rays đối với danh sách chunk địa hình đang nhìn thấy.
+     */
+    public void renderOcclusion(ShaderProgram occluderShader, List<Chunk> visibleChunks) {
+        if (occluderShader == null || visibleChunks == null || visibleChunks.isEmpty()) {
+            return;
+        }
+        occluderShader.setUniformi("u_useSkinning", 0);
+        occluderShader.setUniformi("u_ignoreLeaves", 0);
+        for (int i = 0; i < visibleChunks.size(); i++) {
+            Chunk chunk = visibleChunks.get(i);
+            Mesh mesh = chunk.getCurrentMesh();
+            if (mesh == null) {
+                continue;
+            }
+            occluderShader.setUniformMatrix("u_worldTrans", chunk.worldTransform);
+            mesh.render(occluderShader, GL20.GL_TRIANGLES);
+        }
     }
 
     // -----------------------------------------------------

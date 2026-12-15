@@ -1,4 +1,4 @@
-package flyfire.ui.render;
+package flyfire.render.environment;
 
 import java.util.List;
 
@@ -16,10 +16,14 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Disposable;
 
+import flyfire.data.world.chunk.Chunk;
 import flyfire.data.world.forest.ForestPlacement;
 import flyfire.data.world.light.LightEnvironment;
 import flyfire.data.world.light.LightSource;
-import flyfire.logic.world.ChunkManager;
+import flyfire.render.shader.ShaderCatalog;
+import flyfire.render.shader.ShaderProcessor;
+import flyfire.render.world.ForestRenderer;
+import flyfire.render.world.TerrainShaderRenderer;
 
 /**
  * Hiệu ứng tia sáng vàng cam (hoàng kim) dạng screen-space God-Rays:
@@ -41,9 +45,9 @@ public class GoldenGodRayRenderer implements Disposable {
     private final Vector3 tmpSunWorld = new Vector3();
 
     public GoldenGodRayRenderer() {
-        this.sunSourceShader = ShaderProcessor.compile("shaders/god_rays.vert", "shaders/godray_sun.frag");
-        this.occluderShader = ShaderProcessor.compile("shaders/godray_occluder.vert", "shaders/godray_occluder.frag");
-        this.godRaysShader = ShaderProcessor.compile("shaders/god_rays.vert", "shaders/god_rays.frag");
+        this.sunSourceShader = ShaderProcessor.compile(ShaderCatalog.GOD_RAYS_VERT, ShaderCatalog.GODRAY_SUN_FRAG);
+        this.occluderShader = ShaderProcessor.compile(ShaderCatalog.GODRAY_OCCLUDER_VERT, ShaderCatalog.GODRAY_OCCLUDER_FRAG);
+        this.godRaysShader = ShaderProcessor.compile(ShaderCatalog.GOD_RAYS_VERT, ShaderCatalog.GOD_RAYS_FRAG);
 
         this.quadMesh = new Mesh(
             true,
@@ -88,7 +92,8 @@ public class GoldenGodRayRenderer implements Disposable {
     public void render(
         PerspectiveCamera camera,
         LightEnvironment lightEnv,
-        ChunkManager chunkManager,
+        TerrainShaderRenderer terrainRenderer,
+        List<Chunk> visibleChunks,
         ForestRenderer forestRenderer,
         List<ForestPlacement> visiblePlacements
     ) {
@@ -96,20 +101,20 @@ public class GoldenGodRayRenderer implements Disposable {
             return;
         }
 
-        if (!lightEnv.getDirectionalLights().isEmpty()) {
-            LightSource sun = lightEnv.getDirectionalLights().get(0);
-            tmpSunDir.set(sun.direction).nor();
-        } else {
-            tmpSunDir.set(lightEnv.trueSunDir).nor();
+        tmpSunDir.set(lightEnv.trueSunDir);
+        if (tmpSunDir.isZero()) {
+            tmpSunDir.set(0.75f, 0.32f, 0.40f);
         }
+        tmpSunDir.nor();
 
-        // Chỉ kích hoạt tia nắng vàng cam khi mặt trời còn ở phía trên đường chân trời và nằm trước camera
-        float sunElevation = MathUtils.clamp((tmpSunDir.z + 0.08f) * 3.4f, 0f, 1f);
+        // Kích hoạt dải sáng vàng cam từ ban ngày cho đến tận cuối pha hoàng hôn (trueSunDir.z >= -0.05)
+        float sunElevation = MathUtils.clamp((tmpSunDir.z + 0.06f) * 3.8f, 0f, 1f);
+        float twilightBoost = MathUtils.clamp(lightEnv.duskFactor, 0f, 1f);
         float eclipseAtten = 1.0f - 0.88f * MathUtils.clamp(lightEnv.eclipseFactor, 0f, 1f);
         float sunFacing = tmpSunDir.dot(camera.direction);
-        float facingWeight = MathUtils.clamp((sunFacing - 0.05f) / 0.65f, 0f, 1f);
+        float facingWeight = MathUtils.clamp((sunFacing - 0.02f) / 0.62f, 0f, 1f);
 
-        float intensity = (0.44f + 0.34f * lightEnv.duskFactor) * sunElevation * eclipseAtten * facingWeight;
+        float intensity = (0.46f + 0.52f * twilightBoost) * sunElevation * eclipseAtten * facingWeight;
         if (intensity <= 0.01f) {
             return;
         }
@@ -147,10 +152,8 @@ public class GoldenGodRayRenderer implements Disposable {
         occluderShader.bind();
         occluderShader.setUniformMatrix("u_projViewTrans", camera.combined);
 
-        if (chunkManager != null) {
-            occluderShader.setUniformi("u_useSkinning", 0);
-            occluderShader.setUniformi("u_ignoreLeaves", 0);
-            chunkManager.renderOcclusion(occluderShader, camera);
+        if (terrainRenderer != null && visibleChunks != null && !visibleChunks.isEmpty()) {
+            terrainRenderer.renderOcclusion(occluderShader, visibleChunks);
         }
         if (forestRenderer != null && visiblePlacements != null && !visiblePlacements.isEmpty()) {
             forestRenderer.renderOcclusion(occluderShader, visiblePlacements);

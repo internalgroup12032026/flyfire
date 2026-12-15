@@ -14,21 +14,27 @@ import flyfire.logic.world.terrain.TerrainGenerator;
 
 /**
  * Sinh phân bố cây thông, gốc cây và thân cây gãy bằng Noise (Simplex + Fractal + DomainWarp)
- * và đảm bảo giới hạn kích thước + khoảng cách hở tối thiểu {@code 0.5} đơn vị giữa hai cá thể
+ * và đảm bảo giới hạn kích thước + khoảng cách hở tối thiểu {@code 0.2 m} giữa hai cá thể
  * xuyên suốt ranh giới chunk.
  */
 public class ForestGenerator {
 
     public static final int CHUNK_SIZE = 16;
     public static final float CELL_SIZE = 2.6f;
-    public static final float MIN_SPACING_GAP = 0.5f;
+    public static final float GRASS_CELL_SIZE = 1.15f;
+    public static final float PEBBLE_CELL_SIZE = 2.0f;
+    public static final float MIN_SPACING_GAP = 0.2f;
+    public static final float TREE_GRASS_CLEAR_RADIUS = 1.0f;
     private static final float SPAWN_CLEAR_RADIUS_SQ = 3.0f * 3.0f;
+    private static final float GRASS_SPAWN_CLEAR_RADIUS_SQ = 1.5f * 1.5f;
+    private static final float TREE_GRASS_CLEAR_RADIUS_SQ = TREE_GRASS_CLEAR_RADIUS * TREE_GRASS_CLEAR_RADIUS;
 
     private final long seed;
     private final TerrainGenerator terrainGenerator;
     private final Noise2D groveNoise;
     private final Noise2D speciesNoise;
     private final Noise2D disturbanceNoise;
+    private final Noise2D grassPatchNoise;
 
     private static final class Candidate {
         final int gx;
@@ -83,6 +89,13 @@ public class ForestGenerator {
             0.50f
         );
         this.disturbanceNoise = new SimplexNoise(seed ^ 0x9D32A731L);
+        this.grassPatchNoise = new FractalNoise(
+            new SimplexNoise(seed ^ 0x6F2A8C13L),
+            2,
+            0.055f,
+            2.0f,
+            0.50f
+        );
     }
 
     public List<ForestPlacement> generateForChunk(long chunkX, long chunkY) {
@@ -97,16 +110,30 @@ public class ForestGenerator {
         int gyMin = (int) Math.floor(minY / CELL_SIZE) - 1;
         int gyMax = (int) Math.floor(maxY / CELL_SIZE) + 1;
 
+        List<float[]> treeCenters = new ArrayList<float[]>(32);
+
         for (int gx = gxMin; gx <= gxMax; gx++) {
             for (int gy = gyMin; gy <= gyMax; gy++) {
                 Candidate self = sampleCandidate(gx, gy);
                 if (self == null) {
                     continue;
                 }
-                if (self.x < minX || self.x >= maxX || self.y < minY || self.y >= maxY) {
+                boolean inChunk = self.x >= minX && self.x < maxX && self.y >= minY && self.y < maxY;
+                boolean nearChunkTree = self.spec.kind == ForestPropSpec.Kind.TREE
+                    && self.x >= minX - TREE_GRASS_CLEAR_RADIUS
+                    && self.x <= maxX + TREE_GRASS_CLEAR_RADIUS
+                    && self.y >= minY - TREE_GRASS_CLEAR_RADIUS
+                    && self.y <= maxY + TREE_GRASS_CLEAR_RADIUS;
+                if (!inChunk && !nearChunkTree) {
                     continue;
                 }
                 if (hasHigherPriorityOverlap(self)) {
+                    continue;
+                }
+                if (nearChunkTree) {
+                    treeCenters.add(new float[]{self.x, self.y});
+                }
+                if (!inChunk) {
                     continue;
                 }
 
@@ -127,7 +154,162 @@ public class ForestGenerator {
                 ));
             }
         }
+
+        generateGrassForChunk(chunkX, chunkY, treeCenters, result);
+        generatePebblesForChunk(chunkX, chunkY, treeCenters, result);
         return result;
+    }
+
+    private void generateGrassForChunk(
+        long chunkX,
+        long chunkY,
+        List<float[]> treeCenters,
+        List<ForestPlacement> result
+    ) {
+        float minX = (float) chunkX * CHUNK_SIZE;
+        float minY = (float) chunkY * CHUNK_SIZE;
+        float maxX = minX + CHUNK_SIZE;
+        float maxY = minY + CHUNK_SIZE;
+
+        int gxMin = (int) Math.floor(minX / GRASS_CELL_SIZE);
+        int gxMax = (int) Math.floor(maxX / GRASS_CELL_SIZE);
+        int gyMin = (int) Math.floor(minY / GRASS_CELL_SIZE);
+        int gyMax = (int) Math.floor(maxY / GRASS_CELL_SIZE);
+
+        for (int gx = gxMin; gx <= gxMax; gx++) {
+            for (int gy = gyMin; gy <= gyMax; gy++) {
+                float jx = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x13572468ACE13579L);
+                float jy = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x24681357BDF24680L);
+                float x = (gx + 0.12f + jx * 0.76f) * GRASS_CELL_SIZE;
+                float y = (gy + 0.12f + jy * 0.76f) * GRASS_CELL_SIZE;
+                if (x < minX || x >= maxX || y < minY || y >= maxY) {
+                    continue;
+                }
+                if (x * x + y * y < GRASS_SPAWN_CLEAR_RADIUS_SQ) {
+                    continue;
+                }
+                if (isInsideTreeClearRadius(x, y, treeCenters)) {
+                    continue;
+                }
+
+                float grove = groveNoise.sample(x, y);
+                float patch = grassPatchNoise.sample(x, y);
+                float roll = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x35792468CE135791L);
+
+                // Tăng mật độ cỏ nền dày hơn ở cả bãi cỏ mở lẫn dưới tán rừng
+                float baseDensity = (grove < 0.44f) ? 0.74f : 0.44f;
+                float spawnChance = baseDensity * (0.60f + 0.65f * patch);
+                if (roll >= spawnChance) {
+                    continue;
+                }
+
+                if (estimateSlope(x, y) > 0.78f) {
+                    continue;
+                }
+
+                float typeRoll = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x46803579DF246802L);
+                int groundIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x8A2B4C6D8E0F1234L)
+                    * ForestPropSpec.GRASS_GROUNDS.length);
+                groundIdx = Math.min(ForestPropSpec.GRASS_GROUNDS.length - 1, groundIdx);
+                ForestPropSpec spec;
+                if (grove < 0.44f) {
+                    if (typeRoll < 0.64f) {
+                        spec = ForestPropSpec.GRASS_GROUNDS[groundIdx];
+                    } else if (typeRoll < 0.84f) {
+                        spec = ForestPropSpec.GRASS_FLOWER;
+                    } else {
+                        spec = ForestPropSpec.GRASS_TALL;
+                    }
+                } else {
+                    if (typeRoll < 0.74f) {
+                        spec = ForestPropSpec.GRASS_GROUNDS[groundIdx];
+                    } else if (typeRoll < 0.92f) {
+                        spec = ForestPropSpec.GRASS_TALL;
+                    } else {
+                        spec = ForestPropSpec.GRASS_FLOWER;
+                    }
+                }
+
+                float z = terrainGenerator.heightAt(x, y);
+                float scaleRand = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x57914680EA357913L);
+                float scale = 0.84f + scaleRand * 0.40f;
+                float yawDeg = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x68025791FB468024L) * 360f;
+                int swayBucket = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x791368020C579135L) * 4f) & 3;
+
+                result.add(new ForestPlacement(spec, x, y, z, scale, yawDeg, 0f, swayBucket));
+            }
+        }
+    }
+
+    private static boolean isInsideTreeClearRadius(float x, float y, List<float[]> treeCenters) {
+        for (int i = 0; i < treeCenters.size(); i++) {
+            float[] tc = treeCenters.get(i);
+            float dx = x - tc[0];
+            float dy = y - tc[1];
+            if (dx * dx + dy * dy < TREE_GRASS_CLEAR_RADIUS_SQ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void generatePebblesForChunk(
+        long chunkX,
+        long chunkY,
+        List<float[]> treeCenters,
+        List<ForestPlacement> result
+    ) {
+        float minX = (float) chunkX * CHUNK_SIZE;
+        float minY = (float) chunkY * CHUNK_SIZE;
+        float maxX = minX + CHUNK_SIZE;
+        float maxY = minY + CHUNK_SIZE;
+
+        int gxMin = (int) Math.floor(minX / PEBBLE_CELL_SIZE);
+        int gxMax = (int) Math.floor(maxX / PEBBLE_CELL_SIZE);
+        int gyMin = (int) Math.floor(minY / PEBBLE_CELL_SIZE);
+        int gyMax = (int) Math.floor(maxY / PEBBLE_CELL_SIZE);
+
+        for (int gx = gxMin; gx <= gxMax; gx++) {
+            for (int gy = gyMin; gy <= gyMax; gy++) {
+                float jx = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x9182736455443322L);
+                float jy = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x1928374655667788L);
+                float x = (gx + 0.14f + jx * 0.72f) * PEBBLE_CELL_SIZE;
+                float y = (gy + 0.14f + jy * 0.72f) * PEBBLE_CELL_SIZE;
+                if (x < minX || x >= maxX || y < minY || y >= maxY) {
+                    continue;
+                }
+                if (x * x + y * y < GRASS_SPAWN_CLEAR_RADIUS_SQ) {
+                    continue;
+                }
+                if (isInsideTreeClearRadius(x, y, treeCenters)) {
+                    continue;
+                }
+
+                float grove = groveNoise.sample(x, y);
+                float patch = grassPatchNoise.sample(x * 1.3f, y * 1.3f);
+                float roll = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x2233445566778899L);
+
+                // Da cuoi xuat hien rai rac o ven bai co mo / suon thoai (12% - 20%)
+                float spawnChance = (grove < 0.46f) ? (0.10f + 0.12f * patch) : 0.06f;
+                if (roll >= spawnChance) {
+                    continue;
+                }
+                if (estimateSlope(x, y) > 0.85f) {
+                    continue;
+                }
+
+                int pIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x33445566778899AAL)
+                    * ForestPropSpec.PEBBLES.length);
+                pIdx = Math.min(ForestPropSpec.PEBBLES.length - 1, pIdx);
+                ForestPropSpec spec = ForestPropSpec.PEBBLES[pIdx];
+
+                float z = terrainGenerator.heightAt(x, y);
+                float scaleRand = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x445566778899AABBL);
+                float scale = 0.75f + scaleRand * 0.30f;
+                float yawDeg = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x5566778899AABBCCL) * 360f;
+                result.add(new ForestPlacement(spec, x, y, z, scale, yawDeg, 0f, 0));
+            }
+        }
     }
 
     private boolean hasHigherPriorityOverlap(Candidate self) {
@@ -142,7 +324,7 @@ public class ForestGenerator {
                     continue;
                 }
 
-                // Kiem tra khoang cach toi thieu: rA + rB + 0.5 don vi
+                // Kiem tra khoang cach toi thieu: rA + rB + 0.2 m
                 float minCenterDist = rSelf + other.effectiveRadius() + MIN_SPACING_GAP;
                 float ox = other.x - self.x;
                 float oy = other.y - self.y;
@@ -184,43 +366,82 @@ public class ForestGenerator {
         float slope = estimateSlope(x, y);
 
         if (roll < treeChance && slope < 0.72f) {
-            // Chon 1 trong 4 mau cay thong 7 -> 20m theo noise + bien thien nhe (giu trong tam ~7-20m)
-            float spVal = speciesNoise.sample(x, y);
-            float spRand = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x4444444444444444L);
-            float mix = NoiseHash.clamp(spVal * 0.68f + spRand * 0.32f, 0f, 0.999f);
-            int idx = Math.min(ForestPropSpec.TREES.length - 1, (int) (mix * ForestPropSpec.TREES.length));
-            spec = ForestPropSpec.TREES[idx];
-
+            float ancientRoll = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x55AA55AA55AA55AAL);
             float scRand = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x5555555555555555L);
-            scale = 0.86f + scRand * 0.24f;
-            // Gioi han kich thuoc thuc te trong khoang 7 -> 20m
-            float rawHeight = spec.modelHeight * scale;
-            if (rawHeight < 7.0f) {
-                scale = 7.0f / spec.modelHeight;
-            } else if (rawHeight > 20.0f) {
-                scale = 20.0f / spec.modelHeight;
+            if (grove > 0.56f && ancientRoll < 0.14f) {
+                // Cay thong co thu 30 -> 50m (bao gom ca 1 mau trui la) trong rung sau
+                int aIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0xAA55AA55AA55AA55L)
+                    * ForestPropSpec.ANCIENT_TREES.length);
+                aIdx = Math.min(ForestPropSpec.ANCIENT_TREES.length - 1, aIdx);
+                spec = ForestPropSpec.ANCIENT_TREES[aIdx];
+
+                scale = 0.92f + scRand * 0.16f;
+                float rawHeight = spec.modelHeight * scale;
+                if (rawHeight < 30.0f) {
+                    scale = 30.0f / spec.modelHeight;
+                } else if (rawHeight > 50.0f) {
+                    scale = 50.0f / spec.modelHeight;
+                }
+            } else {
+                // Chon 1 trong 4 mau cay thong 7 -> 20m theo noise + bien thien nhe (giu trong tam ~7-20m)
+                float spVal = speciesNoise.sample(x, y);
+                float spRand = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x4444444444444444L);
+                float mix = NoiseHash.clamp(spVal * 0.68f + spRand * 0.32f, 0f, 0.999f);
+                int idx = Math.min(ForestPropSpec.TREES.length - 1, (int) (mix * ForestPropSpec.TREES.length));
+                spec = ForestPropSpec.TREES[idx];
+
+                scale = 0.86f + scRand * 0.24f;
+                // Gioi han kich thuoc thuc te trong khoang 7 -> 20m
+                float rawHeight = spec.modelHeight * scale;
+                if (rawHeight < 7.0f) {
+                    scale = 7.0f / spec.modelHeight;
+                } else if (rawHeight > 20.0f) {
+                    scale = 20.0f / spec.modelHeight;
+                }
             }
         } else {
-            // Goc cay & than cay gay xuat hien rai rac o ven rung hoac khu vuc bi don/gio quat
+            // Goc cay, than cay gay & da tang 1->2m xuat hien rai rac
             float propChance = (grove > 0.26f && grove < 0.72f) ? (0.025f + 0.055f * disturb) : 0.008f;
-            if (roll >= treeChance + propChance || slope > 0.78f) {
+            float boulderChance = (slope > 0.35f) ? 0.055f : 0.028f;
+            if (roll >= treeChance + propChance + boulderChance) {
                 return null;
             }
 
-            float typeRoll = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x6666666666666666L);
-            if (typeRoll < 0.65f) {
-                int sIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x7777777777777777L) * ForestPropSpec.STUMPS.length);
-                sIdx = Math.min(ForestPropSpec.STUMPS.length - 1, sIdx);
-                spec = ForestPropSpec.STUMPS[sIdx];
-                scale = 0.85f + NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x8888888888888888L) * 0.35f;
-            } else {
-                if (slope > 0.52f) {
+            if (roll >= treeChance + propChance) {
+                if (slope > 0.95f) {
                     return null;
                 }
-                int lIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x9999999999999999L) * ForestPropSpec.LOGS.length);
-                lIdx = Math.min(ForestPropSpec.LOGS.length - 1, lIdx);
-                spec = ForestPropSpec.LOGS[lIdx];
-                scale = 0.85f + NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0xAAAAAAAAAAAAAAAAL) * 0.28f;
+                int bIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0xBBBB111122223333L)
+                    * ForestPropSpec.BOULDERS.length);
+                bIdx = Math.min(ForestPropSpec.BOULDERS.length - 1, bIdx);
+                spec = ForestPropSpec.BOULDERS[bIdx];
+                float scRand = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0xCCCC444455556666L);
+                scale = 0.92f + scRand * 0.14f;
+                float rawHeight = spec.modelHeight * scale;
+                if (rawHeight < 1.0f) {
+                    scale = 1.0f / spec.modelHeight;
+                } else if (rawHeight > 2.0f) {
+                    scale = 2.0f / spec.modelHeight;
+                }
+            } else {
+                if (slope > 0.78f) {
+                    return null;
+                }
+                float typeRoll = NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x6666666666666666L);
+                if (typeRoll < 0.65f) {
+                    int sIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x7777777777777777L) * ForestPropSpec.STUMPS.length);
+                    sIdx = Math.min(ForestPropSpec.STUMPS.length - 1, sIdx);
+                    spec = ForestPropSpec.STUMPS[sIdx];
+                    scale = 0.85f + NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x8888888888888888L) * 0.35f;
+                } else {
+                    if (slope > 0.52f) {
+                        return null;
+                    }
+                    int lIdx = (int) (NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0x9999999999999999L) * ForestPropSpec.LOGS.length);
+                    lIdx = Math.min(ForestPropSpec.LOGS.length - 1, lIdx);
+                    spec = ForestPropSpec.LOGS[lIdx];
+                    scale = 0.85f + NoiseHash.hashToUnitFloat(gx, gy, seed ^ 0xAAAAAAAAAAAAAAAAL) * 0.28f;
+                }
             }
         }
 

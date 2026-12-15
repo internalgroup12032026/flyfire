@@ -14,7 +14,7 @@ rem ---- Tim Java: uu tien JRE di kem trong folder ----
 set "JAVA_EXE="
 if exist "%~dp0jre\bin\javaw.exe" set "JAVA_EXE=%~dp0jre\bin\javaw.exe"
 if not defined JAVA_EXE if defined JAVA_HOME if exist "%JAVA_HOME%\bin\javaw.exe" set "JAVA_EXE=%JAVA_HOME%\bin\javaw.exe"
-if not defined JAVA_EXE if exist "D:\mini desktop\tool\jdk-17.0.15+6\bin\javaw.exe" set "JAVA_EXE=D:\mini desktop\tool\jdk-17.0.15+6\bin\javaw.exe"
+if not defined JAVA_EXE if exist "D:\mini desktop\tools\jdk-21.0.13.1+2\bin\javaw.exe" set "JAVA_EXE=D:\mini desktop\tools\jdk-21.0.13.1+2\bin\javaw.exe"
 if not defined JAVA_EXE (
     where javaw >nul 2>&1 && set "JAVA_EXE=javaw"
 )

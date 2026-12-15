@@ -56,3 +56,45 @@
 ## 6. Quy tắc spawn cây
 
 - Viết lại logic spawn cây sao cho **khoảng cách tối thiểu giữa hai cây là `0.2 m`** (theo đơn vị quy ước trong game).
+
+---
+
+## 7. Hệ thống cỏ low-poly & quy ước vùng trống quanh gốc cây (`2026-12-15`)
+
+- **Tài nguyên model & texture đã cập nhật (`assets/model/`):**
+  - `grass_palette.png` (`64×64`): texture bảng màu cơ bản phong cách low-poly, sử dụng vùng `v >= 0.5` để đồng bộ tán xạ ánh sáng với `pine_tree.frag` và tự loại khỏi `godray_occluder.frag`.
+  - `grass_ground_01.glb` (**cỏ nền**, cao `-0.04m .. 0.36m`, `WindSway` `3.6s`).
+  - `grass_ground_02.glb` (**cỏ nền cụm đệm thấp rộng**, cao `-0.04m .. 0.29m`, `WindSway` `3.4s`).
+  - `grass_ground_03.glb` (**cỏ nền ngọn cong rủ**, cao `-0.04m .. 0.42m`, `WindSway` `3.8s`).
+  - `grass_ground_04.glb` (**cỏ nền đa cụm ngả nắng vàng**, cao `-0.04m .. 0.35m`, `WindSway` `3.7s`).
+  - `grass_flower_01.glb` (**hoa & cỏ**, cao `-0.04m .. 0.60m`, `WindSway` `4.0s`).
+  - `grass_tall_01.glb` (**cỏ cao**, cao `-0.05m .. 1.26m`, `WindSway` `4.4s`).
+- **Quy ước spawn cỏ bắt buộc:**
+  - **Cỏ (`Kind.GRASS`) luôn KHÔNG spawn trong vùng hình tròn bán kính `1.0 m` lấy tâm của mỗi cây (`Kind.TREE`) làm gốc** (`ForestGenerator.TREE_GRASS_CLEAR_RADIUS = 1.0f`).
+  - Vùng loại trừ `1.0 m` được kiểm tra xuyên suốt ranh giới chunk (`[minX - 1.0, maxX + 1.0] × [minY - 1.0, maxY + 1.0]`) để đảm bảo cỏ ở chunk kế cận cũng không mọc lấn vào gốc cây sát biên.
+
+---
+
+## 8. Bộ model Thông cổ thụ `30–50 m`, Gốc gãy tự nhiên & Thân ngã rỗng ruột (`2026-12-15`)
+
+- **4 model thông cổ thụ (`30 m → 50 m`, animation `WindSway` nhẹ, dùng `pine_palette.png`):**
+  - `pine_ancient_01.glb` (`33.8 m`, `WindSway 6.8 s`)
+  - `pine_ancient_02.glb` (`40.04 m`, `WindSway 7.4 s`)
+  - `pine_ancient_03.glb` (`49.4 m`, `WindSway 8.2 s`)
+  - `pine_ancient_04_bare.glb` (`35.5 m`, **trụi lá / leafless dead snag**, `0` đỉnh lá, `WindSway 7.0 s`)
+- **2 model gốc cây gãy tự nhiên (tĩnh):**
+  - `pine_stump_04_natural.glb` (cao `~3.05 m`, rễ bạnh & đỉnh gãy nhiều mảnh tước tự nhiên)
+  - `pine_stump_05_split.glb` (cao `~3.66 m`, thân gãy xẻ chéo bất đối xứng lộ lõi gỗ)
+- **1 model thân cây ngã rỗng ruột (tĩnh):**
+  - `pine_log_03_hollow.glb` (nằm dọc trục `X`, dài `~5.8 m`, lõi rỗng thông 2 đầu kèm khe mục mở ở hông trên để nhìn xuyên vào lòng rỗng)
+- **Tích hợp sinh thế giới:** Thông cổ thụ thuộc `Kind.TREE` (`ForestPropSpec.ANCIENT_TREES`), xuất hiện trong rừng sâu (`grove > 0.56f`) ở chiều cao `30.0–50.0 m` và tuân thủ cùng quy ước không spawn cỏ trong bán kính `1.0 m` quanh tâm cây.
+
+---
+
+## 9. Đá cuội ven đường (`0.01–0.20 m`) & Đá tảng (`1.0–2.0 m`) (`2026-12-15`)
+
+- **Texture bảng màu:** `assets/model/rock_palette.png` (`64×64`), dùng vùng `v < 0.5` để `pine_tree.frag` render bề mặt đá low-poly sắc nét (`isLeaf = 0`).
+- **4 model đá cuội ven đường (`Kind.PEBBLE`, tĩnh, tầm nhìn tối đa `38 m`, bỏ qua ở pass god-ray occlusion):**
+  - `rock_pebble_01.glb` (`~0.08 m`), `rock_pebble_02.glb` (`~0.06 m`, các viên nhỏ từ `0.01 m`), `rock_pebble_03.glb` (`~0.14 m`), `rock_pebble_04.glb` (`~0.19 m`).
+- **3 model đá tảng (`Kind.BOULDER`, tĩnh, chiều cao `1.0–2.0 m`, bám sâu `-0.13 m` vào sườn dốc, giữ trong pass god-ray occlusion):**
+  - `rock_boulder_01.glb` (`~1.09 m`), `rock_boulder_02.glb` (`~1.41 m`), `rock_boulder_03.glb` (`~1.91 m`).

@@ -1,6 +1,4 @@
-package flyfire.ui.render;
-
-import flyfire.logic.light.LightingSystem;
+package flyfire.render.shader;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Camera;
@@ -11,11 +9,11 @@ import flyfire.data.manager.BugManager;
 import flyfire.data.world.light.LightEnvironment;
 
 /**
- * Tầng xử lý và kết nối Shader phía Java (thuộc {@code logic.physic}),
+ * Tầng xử lý và kết nối Shader phía Java (thuộc {@code flyfire.render.shader}),
  * tách biệt khỏi thư mục lưu trữ file GLSL thuần trong {@code assets/shaders/}.
  * <p>
  * Đảm nhiệm nạp/biên dịch shader an toàn (có báo lỗi qua {@link BugManager})
- * và đẩy thông số camera, nguồn sáng, sương mù chân trời từ {@link LightingSystem} xuống GPU.
+ * và đẩy thông số camera, nguồn sáng, sương mù chân trời từ {@link LightEnvironment} xuống GPU.
  */
 public final class ShaderProcessor {
 

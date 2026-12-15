@@ -9,6 +9,12 @@ public class Chunk implements Disposable {
     public static final int LOD_MEDIUM = 1;
     public static final int LOD_LOW = 2;
 
+    // Bitmask 2-bit mỗi cạnh cho Edge Stitching: 0 = giữ nguyên, 1 = stride 4, 2 = stride 16
+    public static final int SHIFT_SOUTH = 0;
+    public static final int SHIFT_NORTH = 2;
+    public static final int SHIFT_WEST  = 4;
+    public static final int SHIFT_EAST  = 6;
+
     public final int SIZE = 16;
 
     public long locationX;

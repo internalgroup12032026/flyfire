@@ -1,4 +1,4 @@
-package flyfire.ui.render;
+package flyfire.render.environment;
 
 import java.util.Random;
 
@@ -16,6 +16,8 @@ import com.badlogic.gdx.utils.Disposable;
 
 import flyfire.data.world.light.LightEnvironment;
 import flyfire.data.world.light.LightSource;
+import flyfire.render.shader.ShaderCatalog;
+import flyfire.render.shader.ShaderProcessor;
 
 /**
  * Vẽ nền bầu trời gradient động (Bình minh / Ban ngày / Chiều tà Cam-Tím Hồng / Đêm có & không trăng / Nhật thực),
@@ -23,10 +25,10 @@ import flyfire.data.world.light.LightSource;
  */
 public class SkyRenderer implements Disposable {
 
-    public static final String SKY_VERT = "shaders/sky_dome.vert";
-    public static final String SKY_FRAG = "shaders/sky_dome.frag";
-    public static final String METEOR_VERT = "shaders/shooting_star.vert";
-    public static final String METEOR_FRAG = "shaders/shooting_star.frag";
+    public static final String SKY_VERT = ShaderCatalog.SKY_DOME_VERT;
+    public static final String SKY_FRAG = ShaderCatalog.SKY_DOME_FRAG;
+    public static final String METEOR_VERT = ShaderCatalog.SHOOTING_STAR_VERT;
+    public static final String METEOR_FRAG = ShaderCatalog.SHOOTING_STAR_FRAG;
 
     private static final int MAX_METEORS = 6;
     private static final float METEOR_SPHERE_RADIUS = 200.0f;
@@ -177,12 +179,13 @@ public class SkyRenderer implements Disposable {
         slot.tangentDir.nor();
         slot.sideAxis.set(slot.originDir).crs(slot.tangentDir).nor();
 
-        // Vệt khá dài (~18°..30° góc trời), bay nhanh, tồn tại ~1s (0.9s..1.22s) rồi mờ dần
-        slot.angularSpeed = 0.45f + rng.nextFloat() * 0.25f;
-        slot.trailAngle = 0.30f + rng.nextFloat() * 0.22f;
+        // Biên độ đuôi dài 1x -> 3x (0.30..0.90 rad ≈ 17°..52°), tồn tại 1.0s..2.0s, đồng bộ tốc độ góc bay nhanh
+        float trailFactor = rng.nextFloat();
+        slot.trailAngle = 0.30f + trailFactor * 0.60f;
+        slot.lifetime = 1.00f + rng.nextFloat() * 1.00f;
+        slot.angularSpeed = 0.52f + trailFactor * 0.32f + rng.nextFloat() * 0.14f;
         slot.halfWidth = 0.85f + rng.nextFloat() * 0.45f;
         slot.age = 0f;
-        slot.lifetime = 0.90f + rng.nextFloat() * 0.32f;
 
         if (rng.nextFloat() < 0.72f) {
             slot.r = 0.84f; slot.g = 0.94f; slot.b = 1.00f; // Trắng xanh băng sắc nét
@@ -228,6 +231,7 @@ public class SkyRenderer implements Disposable {
         skyShader.setUniformf("u_eclipseFactor", env.eclipseFactor);
         skyShader.setUniformf("u_dayFactor", env.dayFactor);
         skyShader.setUniformf("u_duskFactor", env.duskFactor);
+        skyShader.setUniformf("u_twilightFlash", env.twilightFlashFactor);
         skyShader.setUniformf("u_time", env.elapsedTime);
 
         fullscreenQuad.render(skyShader, GL20.GL_TRIANGLES);

@@ -155,9 +155,10 @@ Thumbs.db
 /.kotlin/
 /assets/assets.txt
 
-## Runtime bundle (JRE + built JAR):
-/run sandbox/jre/
-/run sandbox/*.jar
+## Runtime bundle (JRE + built JAR + crash logs):
+/run/jre/
+/run/*.jar
+/run/report bug/
 
 ## Special cases:
 

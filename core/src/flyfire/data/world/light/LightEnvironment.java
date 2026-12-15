@@ -32,17 +32,22 @@ public class LightEnvironment {
     public float eclipseFactor = 0.0f;
     public float dayFactor = 1.0f;
     public float duskFactor = 0.0f;
+    public float twilightFlashFactor = 0.0f;
     public float elapsedTime = 0.0f;
     public float fogStart = 42.0f;
     public float fogEnd = 148.0f;
     public float fogDensity = 0.0082f;
+    public float baseFogStart = 42.0f;
+    public float baseFogEnd = 148.0f;
+    public float baseFogDensity = 0.0082f;
 
     private final List<LightSource> directionals = new ArrayList<LightSource>();
     private final List<LightSource> points = new ArrayList<LightSource>();
     private final Vector3 tmpDir = new Vector3();
 
     /**
-     * Tạo môi trường ánh sáng ban ngày dịu mắt: 1 mặt trời định hướng + ánh sáng môi trường trời xanh nhẹ.
+     * Tạo môi trường ánh sáng ban ngày dịu mắt: 2 nguồn định hướng độc lập (Mặt Trời + Mặt Trăng)
+     * và ánh sáng môi trường trời xanh nhẹ.
      */
     public static LightEnvironment createDefaultDaylight() {
         LightEnvironment env = new LightEnvironment();
@@ -54,6 +59,12 @@ public class LightEnvironment {
             0.65f, 0.45f, 0.62f,
             new Color(1.0f, 0.95f, 0.86f, 1.0f),
             0.65f
+        ));
+        env.addLight(LightSource.directional(
+            "moon",
+            -0.65f, 0.45f, 0.62f,
+            new Color(0.56f, 0.70f, 1.0f, 1.0f),
+            0.0f
         ));
         return env;
     }
@@ -185,6 +196,7 @@ public class LightEnvironment {
         setUniform1f(shader, "u_eclipseFactor", eclipseFactor);
         setUniform1f(shader, "u_dayFactor", dayFactor);
         setUniform1f(shader, "u_duskFactor", duskFactor);
+        setUniform1f(shader, "u_twilightFlash", twilightFlashFactor);
         setUniform1f(shader, "u_time", elapsedTime);
         setUniform1f(shader, "u_fogStart", fogStart);
         setUniform1f(shader, "u_fogEnd", fogEnd);

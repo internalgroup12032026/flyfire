@@ -18,6 +18,7 @@ uniform float u_moonVisibility;
 uniform float u_eclipseFactor;
 uniform float u_dayFactor;
 uniform float u_duskFactor;
+uniform float u_twilightFlash;
 uniform float u_time;
 
 varying vec3 v_worldDir;
@@ -86,9 +87,34 @@ void main() {
     float twilightBand = horizonBand * u_duskFactor * (0.35 + 0.65 * pow(lightAlign, 1.4));
     sky = mix(sky, u_horizonGlowColor, clamp(twilightBand * 0.42, 0.0, 0.58));
 
-    // Quầng sáng mặt trời / mặt trăng tổng quát
+    // Quầng sáng mặt trời / mặt trăng tổng quát + lóa chói bất thường lúc Bình minh & Hoàng hôn
     float sunGlow = pow(lightAlign, 5.5) * (0.45 + 0.55 * horizonBand);
     sky += u_horizonGlowColor * sunGlow * (0.34 + 0.44 * u_duskFactor) * (1.0 - 0.35 * u_eclipseFactor);
+
+    // Chói sáng bất thường & dải sáng vàng rộng chỉ xuất hiện ~3s đúng lúc vừa bình minh / hoàng hôn tàn rồi trở về bình thường
+    float twilightRayStrength = clamp(u_twilightFlash, 0.0, 1.0) * (1.0 - u_eclipseFactor);
+    if (twilightRayStrength > 0.005 && sunAlign > 0.15) {
+        // Quầng lóa chói bất thường quanh Mặt Trời sát chân trời
+        float overbrightCore = pow(sunAlign, 14.0) * 1.15 + pow(sunAlign, 3.5) * 0.55;
+        vec3 glareColor = mix(vec3(1.00, 0.68, 0.28), vec3(1.00, 0.95, 0.80), pow(sunAlign, 8.0));
+        sky += glareColor * overbrightCore * twilightRayStrength * (0.70 + 0.55 * horizonBand);
+
+        // Các dải sáng rộng, mềm biên tỏa hướng tâm từ Mặt Trời qua màn sương chân trời
+        vec3 upRef = vec3(0.0, 0.0, 1.0);
+        vec3 sunRight = normalize(cross(upRef, sunDir) + vec3(0.0001, 0.0, 0.0));
+        vec3 sunUp = normalize(cross(sunDir, sunRight));
+        vec2 localDir = vec2(dot(dir, sunRight), dot(dir, sunUp));
+        float angle = atan(localDir.y, localDir.x);
+
+        float broadBandA = smoothstep(-0.15, 0.85, cos(angle * 4.0 + 0.6));
+        float broadBandB = smoothstep(-0.10, 0.90, cos(angle * 6.0 - 1.3));
+        float wideBands = (broadBandA * 0.58 + broadBandB * 0.42);
+        float radialSpread = smoothstep(0.20, 0.92, sunAlign) * (1.0 - smoothstep(0.985, 0.999, sunAlign));
+        float aboveGround = smoothstep(-0.04, 0.10, dir.z);
+
+        vec3 lastGoldBeam = vec3(1.00, 0.78, 0.36);
+        sky += lastGoldBeam * wideBands * radialSpread * aboveGround * twilightRayStrength * 0.48;
+    }
 
     // 2. Mặt Trăng & Mặt Trời (độc lập, hỗ trợ nhật thực che đĩa & đêm không trăng)
     float horizonClip = smoothstep(-0.04, 0.04, dir.z);
@@ -101,6 +127,23 @@ void main() {
     // Phần Mặt Trời không bị Mặt Trăng che
     float visibleSun = sunDisc * (1.0 - moonDisc);
     sky += u_sunColor * visibleSun * (0.75 + 0.45 * u_dayFactor + 0.30 * u_duskFactor);
+
+    // Các lớp hào quang phát sáng quanh Mặt Trời: dày nhất giữa trưa, tắt dần lúc chiều, tắt hẳn khi hoàng hôn / tối
+    float middayGlow = smoothstep(0.24, 0.84, sunDir.z)
+                     * (1.0 - smoothstep(0.15, 0.52, u_duskFactor))
+                     * smoothstep(0.30, 0.78, u_dayFactor)
+                     * (1.0 - u_eclipseFactor);
+    if (middayGlow > 0.005 && sunAlign > 0.45) {
+        float thickness = mix(1.25, 0.72, middayGlow); // Giữa trưa số mũ thấp hơn -> các lớp phát sáng dày và rộng hơn
+        float layer1 = pow(sunAlign, 380.0 * thickness) * 1.10; // Lõi hào quang trắng vàng sắc nét
+        float layer2 = pow(sunAlign, 72.0 * thickness) * 0.65;  // Lớp phát sáng vàng ấm tầm trung
+        float layer3 = pow(sunAlign, 18.0 * thickness) * 0.36;  // Lớp quầng khí quyển rộng ngoài cùng
+
+        vec3 sunAura = vec3(1.00, 0.98, 0.90) * layer1
+                     + vec3(1.00, 0.92, 0.70) * layer2
+                     + vec3(1.00, 0.85, 0.56) * layer3;
+        sky += sunAura * middayGlow * horizonClip;
+    }
 
     // Vầng nhật hoa rực sáng quanh rìa Mặt Trăng khi xảy ra Nhật thực
     if (u_eclipseFactor > 0.01) {

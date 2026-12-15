@@ -15,8 +15,8 @@ import flyfire.data.world.light.LightSource;
 import flyfire.data.config.LightingConfig;
 
 /**
- * Hệ thống quản lý nguồn sáng và chu kỳ Ngày/Đêm đặt trong {@code logic.physic},
- * tách khỏi {@code Map5World} để {@code map5} không phải tự ôm toàn bộ logic ánh sáng.
+ * Hệ thống quản lý nguồn sáng và chu kỳ Ngày/Đêm thuộc tầng {@code flyfire.logic.light},
+ * tách khỏi {@code Map1World} để phần thế giới không phải tự ôm toàn bộ logic ánh sáng.
  * <p>
  * Cấu hình Ngày/Đêm, sương mù và đuốc được nạp từ {@code assets/config/lighting.json} qua {@link LightingConfig}.
  */
@@ -37,6 +37,9 @@ public class LightingSystem {
         this.config.ensureDefaults();
 
         this.lightEnvironment = LightEnvironment.createDefaultDaylight();
+        this.lightEnvironment.baseFogStart = this.config.fog.start;
+        this.lightEnvironment.baseFogEnd = this.config.fog.end;
+        this.lightEnvironment.baseFogDensity = this.config.fog.density;
         this.lightEnvironment.fogStart = this.config.fog.start;
         this.lightEnvironment.fogEnd = this.config.fog.end;
         this.lightEnvironment.fogDensity = this.config.fog.density;

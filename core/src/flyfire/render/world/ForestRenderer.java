@@ -1,5 +1,6 @@
-package flyfire.ui.render;
+package flyfire.render.world;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -15,14 +16,14 @@ import flyfire.data.model.GlbModelData;
 import flyfire.data.world.forest.ForestPlacement;
 import flyfire.data.world.forest.ForestPropSpec;
 import flyfire.data.world.light.LightEnvironment;
+import flyfire.render.shader.ShaderCatalog;
+import flyfire.render.shader.ShaderProcessor;
 
 /**
  * Nạp và render các model cây thông (có animation gió lay trên GPU), gốc cây và thân gãy.
  */
 public class ForestRenderer implements Disposable {
 
-    private static final String TREE_VERT = "shaders/pine_tree.vert";
-    private static final String TREE_FRAG = "shaders/pine_tree.frag";
     private static final int SWAY_BUCKETS = 4;
 
     private final ShaderProgram shader;
@@ -33,16 +34,21 @@ public class ForestRenderer implements Disposable {
     private final Map<ForestPropSpec, Matrix4[][]> swayCaches =
         new EnumMap<ForestPropSpec, Matrix4[][]>(ForestPropSpec.class);
 
+    // Gom nhom theo loai model + swayBucket moi frame de giam texture bind & upload uniform
+    private final Map<ForestPropSpec, List<ForestPlacement>> renderBuckets =
+        new EnumMap<ForestPropSpec, List<ForestPlacement>>(ForestPropSpec.class);
+
     private final Matrix4[] identityBones = new Matrix4[GlbModelData.MAX_BONES];
 
     public ForestRenderer() {
-        this.shader = ShaderProcessor.compile(TREE_VERT, TREE_FRAG);
+        this.shader = ShaderProcessor.compile(ShaderCatalog.PINE_TREE_VERT, ShaderCatalog.PINE_TREE_FRAG);
         for (int i = 0; i < GlbModelData.MAX_BONES; i++) {
             identityBones[i] = new Matrix4();
         }
         for (ForestPropSpec spec : ForestPropSpec.values()) {
             GlbModelData data = new GlbModelData(Gdx.files.internal(spec.assetPath));
             models.put(spec, data);
+            renderBuckets.put(spec, new ArrayList<ForestPlacement>(64));
             if (spec.animated) {
                 Matrix4[][] buckets = new Matrix4[SWAY_BUCKETS][GlbModelData.MAX_BONES];
                 for (int b = 0; b < SWAY_BUCKETS; b++) {
@@ -56,7 +62,10 @@ public class ForestRenderer implements Disposable {
     }
 
     public void updateWindAnimations(float elapsedTime) {
-        for (ForestPropSpec spec : ForestPropSpec.TREES) {
+        for (ForestPropSpec spec : ForestPropSpec.values()) {
+            if (!spec.animated) {
+                continue;
+            }
             GlbModelData data = models.get(spec);
             Matrix4[][] buckets = swayCaches.get(spec);
             if (data == null || buckets == null) {
@@ -74,42 +83,72 @@ public class ForestRenderer implements Disposable {
             return;
         }
 
+        for (ForestPropSpec spec : ForestPropSpec.values()) {
+            renderBuckets.get(spec).clear();
+        }
+        for (int i = 0; i < placements.size(); i++) {
+            ForestPlacement p = placements.get(i);
+            renderBuckets.get(p.spec).add(p);
+        }
+
         shader.bind();
         ShaderProcessor.bindCameraAndEnvironment(shader, camera, lightEnv);
         shader.setUniformi("u_diffuseTex", 0);
 
-        GlbModelData boundModel = null;
-        int lastBucket = -1;
-
-        for (int i = 0; i < placements.size(); i++) {
-            ForestPlacement p = placements.get(i);
-            GlbModelData data = models.get(p.spec);
+        boolean cullingDisabled = false;
+        for (ForestPropSpec spec : ForestPropSpec.values()) {
+            List<ForestPlacement> list = renderBuckets.get(spec);
+            if (list.isEmpty()) {
+                continue;
+            }
+            GlbModelData data = models.get(spec);
             if (data == null) {
                 continue;
             }
 
-            if (data != boundModel) {
-                boundModel = data;
-                data.texture.bind(0);
-                lastBucket = -1;
+            boolean isGrass = (spec.kind == ForestPropSpec.Kind.GRASS);
+            shader.setUniformi("u_isGrass", isGrass ? 1 : 0);
+            if (isGrass && !cullingDisabled) {
+                Gdx.gl.glDisable(GL20.GL_CULL_FACE);
+                cullingDisabled = true;
+            } else if (!isGrass && cullingDisabled) {
+                Gdx.gl.glEnable(GL20.GL_CULL_FACE);
+                cullingDisabled = false;
             }
+
+            data.texture.bind(0);
 
             if (data.animated) {
-                int bucket = p.swayBucket & 3;
-                if (bucket != lastBucket) {
-                    lastBucket = bucket;
-                    shader.setUniformi("u_useSkinning", 1);
-                    Matrix4[] bones = swayCaches.get(p.spec)[bucket];
-                    uploadBoneMatrices(shader, bones);
+                Matrix4[][] buckets = swayCaches.get(spec);
+                shader.setUniformi("u_useSkinning", 1);
+                for (int b = 0; b < SWAY_BUCKETS; b++) {
+                    boolean uploaded = false;
+                    for (int i = 0; i < list.size(); i++) {
+                        ForestPlacement p = list.get(i);
+                        if ((p.swayBucket & 3) != b) {
+                            continue;
+                        }
+                        if (!uploaded) {
+                            uploadBoneMatrices(shader, buckets[b]);
+                            uploaded = true;
+                        }
+                        shader.setUniformMatrix("u_worldTrans", p.worldTransform);
+                        shader.setUniformMatrix("u_normalMatrix", p.normalMatrix);
+                        data.mesh.render(shader, GL20.GL_TRIANGLES);
+                    }
                 }
-            } else if (lastBucket != -2) {
-                lastBucket = -2;
+            } else {
                 shader.setUniformi("u_useSkinning", 0);
+                for (int i = 0; i < list.size(); i++) {
+                    ForestPlacement p = list.get(i);
+                    shader.setUniformMatrix("u_worldTrans", p.worldTransform);
+                    shader.setUniformMatrix("u_normalMatrix", p.normalMatrix);
+                    data.mesh.render(shader, GL20.GL_TRIANGLES);
+                }
             }
-
-            shader.setUniformMatrix("u_worldTrans", p.worldTransform);
-            shader.setUniformMatrix("u_normalMatrix", p.normalMatrix);
-            data.mesh.render(shader, GL20.GL_TRIANGLES);
+        }
+        if (cullingDisabled) {
+            Gdx.gl.glEnable(GL20.GL_CULL_FACE);
         }
     }
 
@@ -127,6 +166,9 @@ public class ForestRenderer implements Disposable {
 
         for (int i = 0; i < placements.size(); i++) {
             ForestPlacement p = placements.get(i);
+            if (p.spec.kind == ForestPropSpec.Kind.GRASS || p.spec.kind == ForestPropSpec.Kind.PEBBLE) {
+                continue;
+            }
             GlbModelData data = models.get(p.spec);
             if (data == null) {
                 continue;
@@ -169,5 +211,6 @@ public class ForestRenderer implements Disposable {
         }
         models.clear();
         swayCaches.clear();
+        renderBuckets.clear();
     }
 }
