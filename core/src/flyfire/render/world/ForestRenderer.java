@@ -168,11 +168,18 @@ public class ForestRenderer implements Disposable {
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
     }
 
+    private static final float SHADOW_SKINNING_MAX_DIST_SQ = 30.0f * 30.0f;
+
     /**
-     * Render pass độ sâu vào Shadow Map cho cây thông, thông cổ thụ, gốc cây, thân gỗ và đá tảng
-     * (hỗ trợ đầy đủ GPU skinning gió lay để bóng đổ đung đưa đồng bộ với tán cây).
+     * Render pass độ sâu vào Shadow Map cho cây thông, thông cổ thụ, gốc cây, thân gỗ và đá tảng.
+     * Bỏ skinning gió lay cho cây xa (&gt; 30 m) để giảm tải vertex shader trong shadow pass.
      */
-    public void renderDepth(ShaderProgram depthShader, List<ForestPlacement> placements) {
+    public void renderDepth(
+        ShaderProgram depthShader,
+        List<ForestPlacement> placements,
+        float focusX,
+        float focusY
+    ) {
         if (depthShader == null || placements == null || placements.isEmpty()) {
             return;
         }
@@ -200,12 +207,18 @@ public class ForestRenderer implements Disposable {
 
             if (data.animated) {
                 Matrix4[][] buckets = swayCaches.get(spec);
+                // 1) Cây gần: bật skinning để bóng đung đưa theo gió
                 depthShader.setUniformi("u_useSkinning", 1);
                 for (int b = 0; b < SWAY_BUCKETS; b++) {
                     boolean uploaded = false;
                     for (int i = 0; i < list.size(); i++) {
                         ForestPlacement p = list.get(i);
                         if ((p.swayBucket & 3) != b) {
+                            continue;
+                        }
+                        float dx = p.x - focusX;
+                        float dy = p.y - focusY;
+                        if (dx * dx + dy * dy > SHADOW_SKINNING_MAX_DIST_SQ) {
                             continue;
                         }
                         if (!uploaded) {
@@ -215,6 +228,18 @@ public class ForestRenderer implements Disposable {
                         depthShader.setUniformMatrix("u_worldTrans", p.worldTransform);
                         data.mesh.render(depthShader, GL20.GL_TRIANGLES);
                     }
+                }
+                // 2) Cây xa: vẽ tĩnh không cần skinning 5 xương
+                depthShader.setUniformi("u_useSkinning", 0);
+                for (int i = 0; i < list.size(); i++) {
+                    ForestPlacement p = list.get(i);
+                    float dx = p.x - focusX;
+                    float dy = p.y - focusY;
+                    if (dx * dx + dy * dy <= SHADOW_SKINNING_MAX_DIST_SQ) {
+                        continue;
+                    }
+                    depthShader.setUniformMatrix("u_worldTrans", p.worldTransform);
+                    data.mesh.render(depthShader, GL20.GL_TRIANGLES);
                 }
             } else {
                 depthShader.setUniformi("u_useSkinning", 0);

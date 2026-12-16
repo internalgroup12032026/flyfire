@@ -35,6 +35,8 @@ public class SettingWindow {
     private CheckBox musicCheckBox;
     private Slider sensitivitySlider;
     private Label sensitivityValueLabel;
+    private Slider shadowSlider;
+    private Label shadowValueLabel;
     private CheckBox hudCheckBox;
 
     public SettingWindow(AssetManager manager, ScreenViewport viewport) {
@@ -93,6 +95,19 @@ public class SettingWindow {
             }
         });
 
+        // Shadow Quality (0=Off, 1=Low 512, 2=Medium 1024, 3=High 2048)
+        shadowSlider = new Slider(GameSettings.SHADOW_OFF, GameSettings.SHADOW_HIGH, 1f, false, skin);
+        shadowSlider.setValue(GameSettings.getShadowQuality());
+        shadowValueLabel = new Label(GameSettings.getShadowQualityLabel(GameSettings.getShadowQuality()), skin);
+        shadowSlider.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                int q = Math.round(shadowSlider.getValue());
+                GameSettings.setShadowQuality(q);
+                shadowValueLabel.setText(GameSettings.getShadowQualityLabel(q));
+            }
+        });
+
         // Show Debug HUD
         hudCheckBox = new CheckBox(" Show In-Game Debug HUD", skin);
         hudCheckBox.setChecked(GameSettings.isShowHud());
@@ -122,6 +137,10 @@ public class SettingWindow {
         window.add(new Label("Mouse Sensitivity", skin)).left();
         window.add(sensitivitySlider).width(170f);
         window.add(sensitivityValueLabel).width(46f).right().row();
+
+        window.add(new Label("Shadow Quality", skin)).left();
+        window.add(shadowSlider).width(170f);
+        window.add(shadowValueLabel).width(105f).right().row();
 
         window.add(hudCheckBox).colspan(3).left().row();
 

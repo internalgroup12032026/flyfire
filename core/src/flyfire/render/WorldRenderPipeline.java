@@ -93,28 +93,21 @@ public class WorldRenderPipeline implements Disposable {
 
         LightEnvironment lightEnv = world.getLightEnvironment();
 
-        // Pass 0: Shadow Map định hướng theo Mặt Trời / Mặt Trăng (địa hình + cây + đá tảng)
-        shadowMapRenderer.computeFocusCenter(camera, tmpShadowFocus);
-        world.getChunkManager().collectWithinRadius(
-            tmpShadowFocus.x,
-            tmpShadowFocus.y,
-            ShadowMapRenderer.SHADOW_CASTER_RADIUS,
-            shadowChunks
-        );
-        world.getForestManager().collectShadowCasters(
-            tmpShadowFocus.x,
-            tmpShadowFocus.y,
-            ShadowMapRenderer.SHADOW_CASTER_RADIUS,
-            shadowCasters
-        );
-        shadowMapRenderer.renderShadowMap(
-            camera,
-            lightEnv,
-            terrainRenderer,
-            shadowChunks,
-            forestRenderer,
-            shadowCasters
-        );
+        // Pass 0: Shadow Map định hướng theo nhịp khung hình (chỉ cây/gốc/thân gỗ/đá tảng đổ bóng, bỏ địa hình)
+        if (shadowMapRenderer.shouldBakeThisFrame(camera, lightEnv)) {
+            shadowMapRenderer.computeFocusCenter(camera, tmpShadowFocus);
+            world.getForestManager().collectShadowCasters(
+                tmpShadowFocus.x,
+                tmpShadowFocus.y,
+                shadowMapRenderer.getCasterRadius(),
+                shadowCasters
+            );
+            shadowMapRenderer.renderShadowMap(
+                camera,
+                forestRenderer,
+                shadowCasters
+            );
+        }
 
         Color sky = world.getSkyColor();
         Gdx.gl.glClearColor(sky.r, sky.g, sky.b, 1f);
@@ -155,6 +148,14 @@ public class WorldRenderPipeline implements Disposable {
 
     public void triggerShootingStar() {
         skyRenderer.triggerShootingStar();
+    }
+
+    public void setShadowQuality(int quality) {
+        shadowMapRenderer.setQuality(quality);
+    }
+
+    public int getShadowQuality() {
+        return shadowMapRenderer.getQuality();
     }
 
     public void resize(int width, int height) {

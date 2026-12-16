@@ -17,6 +17,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Disposable;
 
+import flyfire.data.config.GameSettings;
 import flyfire.logic.light.TimeOfDayController;
 import flyfire.logic.world.Map1PlayerController;
 import flyfire.logic.world.Map1World;
@@ -215,16 +216,45 @@ public class Map1CommandBar implements Disposable {
 
         if ("time".equals(cmd)) {
             handleTimeCommand(parts);
+        } else if ("shadow".equals(cmd)) {
+            handleShadowCommand(parts);
         } else if ("meteor".equals(cmd)) {
             renderPipeline.triggerShootingStar();
             showFeedback("Spawned shooting star.", false);
         } else if ("tp".equals(cmd)) {
             handleTeleportCommand(parts);
         } else if ("help".equals(cmd)) {
-            showFeedback("/time set <h> | add <h> | pause|resume|dawn|day|dusk|night|eclipse|moonless | /meteor | /tp x y [z]", false);
+            showFeedback("/time set <h> | /shadow off|low|med|high | /meteor | /tp x y [z]", false);
         } else {
             showFeedback("Unknown command: /" + cmd + " (try /help)", true);
         }
+    }
+
+    private void handleShadowCommand(String[] parts) {
+        if (parts.length < 2) {
+            showFeedback(
+                "Shadow: " + GameSettings.getShadowQualityLabel(renderPipeline.getShadowQuality())
+                    + " (use /shadow off|low|med|high)",
+                false
+            );
+            return;
+        }
+        String level = parts[1].toLowerCase(Locale.ROOT);
+        int quality;
+        if ("off".equals(level) || "0".equals(level)) {
+            quality = GameSettings.SHADOW_OFF;
+        } else if ("low".equals(level) || "1".equals(level)) {
+            quality = GameSettings.SHADOW_LOW;
+        } else if ("med".equals(level) || "medium".equals(level) || "2".equals(level)) {
+            quality = GameSettings.SHADOW_MEDIUM;
+        } else if ("high".equals(level) || "3".equals(level)) {
+            quality = GameSettings.SHADOW_HIGH;
+        } else {
+            showFeedback("Usage: /shadow off | low | med | high", true);
+            return;
+        }
+        renderPipeline.setShadowQuality(quality);
+        showFeedback("Shadow quality -> " + GameSettings.getShadowQualityLabel(quality), false);
     }
 
     private void handleTimeCommand(String[] parts) {

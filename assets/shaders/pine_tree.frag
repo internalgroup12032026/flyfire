@@ -67,15 +67,19 @@ float computeShadowFactor(vec3 worldPos, vec3 N, vec3 lightDir) {
     float bias = max(0.0026 * (1.0 - ndotl), 0.0009);
     float currentDepth = proj.z - bias;
 
-    float occluded = 0.0;
-    for (int x = -1; x <= 1; x++) {
-        for (int y = -1; y <= 1; y++) {
-            vec2 offset = vec2(float(x), float(y)) * u_shadowTexelSize;
-            float storedDepth = unpackDepth(texture2D(u_shadowMap, proj.xy + offset));
-            occluded += (currentDepth > storedDepth) ? 1.0 : 0.0;
-        }
+    // Cỏ nền dùng 1-tap để tối ưu fillrate; cây/đá dùng 4-tap rotated PCF
+    if (u_isGrass > 0) {
+        float storedDepth = unpackDepth(texture2D(u_shadowMap, proj.xy));
+        return ((currentDepth > storedDepth) ? 1.0 : 0.0) * edgeFade * u_shadowStrength;
     }
-    return (occluded / 9.0) * edgeFade * u_shadowStrength;
+
+    float t = u_shadowTexelSize * 0.85;
+    float occluded = 0.0;
+    occluded += (currentDepth > unpackDepth(texture2D(u_shadowMap, proj.xy + vec2( t,  0.4 * t)))) ? 1.0 : 0.0;
+    occluded += (currentDepth > unpackDepth(texture2D(u_shadowMap, proj.xy + vec2(-t, -0.4 * t)))) ? 1.0 : 0.0;
+    occluded += (currentDepth > unpackDepth(texture2D(u_shadowMap, proj.xy + vec2(-0.4 * t,  t)))) ? 1.0 : 0.0;
+    occluded += (currentDepth > unpackDepth(texture2D(u_shadowMap, proj.xy + vec2( 0.4 * t, -t)))) ? 1.0 : 0.0;
+    return (occluded * 0.25) * edgeFade * u_shadowStrength;
 }
 
 void main() {

@@ -99,10 +99,10 @@
 
 ## 11. `[Đã hoàn thành]` Hệ thống đổ bóng (Shadows) (`2026-12-16`)
 
-- **Đã triển khai:**
-  - [x] Bổ sung `ShadowMapRenderer` (`2048×2048`, RGBA8 depth packing tương thích GLES20 / ANGLE_GLES20, căn lưới texel chống rung bóng) và cặp shader `shadow_depth.vert/.frag` (hỗ trợ cả GPU skinning `WindSway` cho cây thông & thông cổ thụ).
-  - [x] Tự động bám theo nguồn sáng chính (Mặt Trời ban ngày, Mặt Trăng ban đêm, tự tắt khi đêm không trăng / nhật thực) và đổ bóng từ địa hình, cây cối, gốc cây, thân gỗ, đá tảng (bỏ qua cỏ & đá cuội nhỏ ở pass đổ bóng).
-  - [x] Lấy mẫu 3×3 PCF mềm biên kèm slope-bias & edge fade trong `among_trees.frag` và `pine_tree.frag`.
+- **Đã triển khai & tối ưu hiệu năng:**
+  - [x] Bổ sung `ShadowMapRenderer` (RGBA8 depth packing tương thích GLES20 / ANGLE_GLES20, căn lưới texel chống rung bóng, hỗ trợ 4 mức chất lượng `Off / Low 512 / Medium 1024 (mặc định) / High 2048` qua `GameSettings`, `SettingWindow` và lệnh `/shadow off|low|med|high`).
+  - [x] Tối ưu shadow pass: cập nhật theo nhịp khung hình (*frame throttling*), bật `GL_CULL_FACE`, bỏ pass địa hình (chỉ cây, gốc cây, thân gỗ, đá tảng đổ bóng), tắt GPU skinning cho cây xa `> 30 m`.
+  - [x] Lấy mẫu **4-tap rotated PCF** cho địa hình/cây/đá và **1-tap** cho cỏ nền trong `among_trees.frag` và `pine_tree.frag`.
 
 ---
 
