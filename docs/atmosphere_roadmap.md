@@ -98,3 +98,39 @@
   - `rock_pebble_01.glb` (`~0.08 m`), `rock_pebble_02.glb` (`~0.06 m`, các viên nhỏ từ `0.01 m`), `rock_pebble_03.glb` (`~0.14 m`), `rock_pebble_04.glb` (`~0.19 m`).
 - **3 model đá tảng (`Kind.BOULDER`, tĩnh, chiều cao `1.0–2.0 m`, bám sâu `-0.13 m` vào sườn dốc, giữ trong pass god-ray occlusion):**
   - `rock_boulder_01.glb` (`~1.09 m`), `rock_boulder_02.glb` (`~1.41 m`), `rock_boulder_03.glb` (`~1.91 m`).
+
+
+---
+
+## 10. Vùng phát quang (Halo/Corona) của Mặt Trăng (`2026-12-16`)
+
+- **Vấn đề hiện tại:**
+  - Trong `assets/shaders/sky_dome.frag`, vùng phát quang của Mặt Trăng (`moonHalo`) hiện chỉ là **1 lớp đơn giản** (`pow(moonAlign, 28.0) * 0.38`), nên viền sáng trông thiếu tự nhiên và hơi giả so với phần phát quang đa lớp của Mặt Trời (`middayGlow`).
+- **Hướng xử lý dự kiến:**
+  - Tách vùng phát quang của Mặt Trăng thành **nhiều lớp xếp chồng có alpha thấp và kích thước tăng dần** (tương tự ý tưởng: layer 1 kích thước nhỏ alpha `0.02`, layer 2 rộng hơn chút, layer 3 rộng hơn nữa...), giúp viền sáng chuyển mượt ra bầu trời đêm mà không bị gắt hay giả.
+
+---
+
+## 11. Hệ thống đổ bóng (Shadows) (`2026-12-16`)
+
+- **Hạng mục cần bổ sung:**
+  - Triển khai **đổ bóng (shadow mapping)** cho cảnh quan (cây cối, đá tảng, địa hình) theo hướng ánh sáng chính của Mặt Trời / Mặt Trăng để tăng chiều sâu và độ chân thực cho thế giới.
+
+---
+
+## 12. Tái cấu trúc bố trí Model & Module `assets` (`2026-12-16`)
+
+- **Vấn đề hiện tại:**
+  - Các file model `.glb` và texture palette đang nằm chung lộn xộn trong cùng một thư mục (`assets/model/`), gây khó quản lý khi số lượng tài nguyên tăng lên.
+- **Hướng xử lý dự kiến:**
+  - **Phân tách thư mục model theo nhóm/loại** (ví dụ: `trees/`, `grass/`, `rocks/`, `props/`...) thay vì dồn chung vào một chỗ.
+  - **Đề xuất bố trí lại module `assets/`** rõ ràng theo từng loại tài nguyên (model, textures/palettes, shaders, audio, UI...) để dễ bảo trì và mở rộng.
+
+---
+
+## 13. Hệ thống Commands nhanh trong game (`2026-12-16`)
+
+- **Mục tiêu:**
+  - Hỗ trợ một số lệnh nhanh phục vụ test và điều chỉnh môi trường trực tiếp trong game.
+- **Tương tác UI dự kiến:**
+  - Chỉ cần nhấn phím **`/`** sẽ mở thanh nhập commands ở **góc phải dưới** màn hình.
