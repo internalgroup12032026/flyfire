@@ -40,11 +40,11 @@ public class Manager {
 
     private void load() {
         loadTextureSafe(ERROR_TEXTURE_PATH, createPixelTerrainParam());
-        loadTextureSafe("myUI/uigame/Loading128x16.png", null);
-        loadTextureSafe("myUI/uigame/Loading.png", null);
-        if (!manager.isLoaded("ui/uiskin.json", Skin.class)) {
-            manager.load("ui/uiskin.json", Skin.class,
-                new SkinLoader.SkinParameter("ui/uiskin.atlas"));
+        loadTextureSafe(AssetPaths.LOADING_FRAME, null);
+        loadTextureSafe(AssetPaths.LOADING_FILL, null);
+        if (!manager.isLoaded(AssetPaths.UI_DEFAULT_SKIN, Skin.class)) {
+            manager.load(AssetPaths.UI_DEFAULT_SKIN, Skin.class,
+                new SkinLoader.SkinParameter(AssetPaths.UI_DEFAULT_ATLAS));
         }
         finishLoadingSafe();
     }
@@ -64,21 +64,21 @@ public class Manager {
     }
 
     private void loadingUI() {
-        if (!manager.isLoaded("myUI/Skin/skin.json", Skin.class)) {
-            manager.load("myUI/Skin/skin.json", Skin.class,
-                new SkinLoader.SkinParameter("myUI/Skin/button64x32.atlas"));
+        if (!manager.isLoaded(AssetPaths.UI_CUSTOM_SKIN, Skin.class)) {
+            manager.load(AssetPaths.UI_CUSTOM_SKIN, Skin.class,
+                new SkinLoader.SkinParameter(AssetPaths.UI_CUSTOM_BUTTON_ATLAS));
         }
-        if (!manager.isLoaded("myUI/font/font.fnt", BitmapFont.class)) {
-            manager.load("myUI/font/font.fnt", BitmapFont.class);
+        if (!manager.isLoaded(AssetPaths.UI_CUSTOM_FONT, BitmapFont.class)) {
+            manager.load(AssetPaths.UI_CUSTOM_FONT, BitmapFont.class);
         }
     }
 
     private void loadingTexture() {
-        loadTextureSafe("texture/grass.png", createPixelTerrainParam());
+        loadTextureSafe(AssetPaths.TERRAIN_GRASS_TEXTURE, createPixelTerrainParam());
     }
 
     private void loadingMusic() {
-        String musicPath = "myMusic/New-Jeans-_Jersey-Club-Slowed-Down_.ogg";
+        String musicPath = AssetPaths.BGM_MAIN;
         if (!manager.isLoaded(musicPath, Music.class) && Gdx.files.internal(musicPath).exists()) {
             manager.load(musicPath, Music.class);
         }

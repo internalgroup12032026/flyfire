@@ -24,6 +24,9 @@ public final class ShaderCatalog {
     public static final String GODRAY_OCCLUDER_VERT = "shaders/godray_occluder.vert";
     public static final String GODRAY_OCCLUDER_FRAG = "shaders/godray_occluder.frag";
 
+    public static final String SHADOW_DEPTH_VERT = "shaders/shadow_depth.vert";
+    public static final String SHADOW_DEPTH_FRAG = "shaders/shadow_depth.frag";
+
     private ShaderCatalog() {
     }
 }

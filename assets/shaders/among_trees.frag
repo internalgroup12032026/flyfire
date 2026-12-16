@@ -38,9 +38,51 @@ uniform float u_fogStart;
 uniform float u_fogEnd;
 uniform float u_fogDensity;
 
+// ─── Directional Shadow Mapping (RGBA8 packed + 3x3 PCF) ────
+uniform sampler2D u_shadowMap;
+uniform mat4      u_lightProjView;
+uniform float     u_shadowStrength;
+uniform float     u_shadowTexelSize;
+
 varying vec3 v_worldPosition;
 varying vec3 v_worldNormal;
 varying vec2 v_uv;
+
+float unpackDepth(vec4 rgba) {
+    const vec4 bitShift = vec4(1.0, 1.0 / 256.0, 1.0 / 65536.0, 1.0 / 16777216.0);
+    return dot(rgba, bitShift);
+}
+
+float computeShadowFactor(vec3 worldPos, vec3 N, vec3 lightDir) {
+    if (u_shadowStrength <= 0.005) {
+        return 0.0;
+    }
+    vec4 clip = u_lightProjView * vec4(worldPos + N * 0.14, 1.0);
+    vec3 proj = clip.xyz / clip.w * 0.5 + 0.5;
+    if (proj.x <= 0.002 || proj.x >= 0.998 || proj.y <= 0.002 || proj.y >= 0.998 || proj.z >= 0.999) {
+        return 0.0;
+    }
+
+    float edgeDist = max(abs(proj.x - 0.5), abs(proj.y - 0.5)) * 2.0;
+    float edgeFade = 1.0 - smoothstep(0.84, 0.99, edgeDist);
+    if (edgeFade <= 0.001) {
+        return 0.0;
+    }
+
+    float ndotl = max(dot(N, lightDir), 0.0);
+    float bias = max(0.0022 * (1.0 - ndotl), 0.00075);
+    float currentDepth = proj.z - bias;
+
+    float occluded = 0.0;
+    for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+            vec2 offset = vec2(float(x), float(y)) * u_shadowTexelSize;
+            float storedDepth = unpackDepth(texture2D(u_shadowMap, proj.xy + offset));
+            occluded += (currentDepth > storedDepth) ? 1.0 : 0.0;
+        }
+    }
+    return (occluded / 9.0) * edgeFade * u_shadowStrength;
+}
 
 void main() {
     vec3 N = normalize(v_worldNormal);
@@ -64,12 +106,18 @@ void main() {
 
     vec3 totalDirLight = vec3(0.0);
     float maxLitWeight = 0.0;
+    vec3 primaryLightDir = trueSun;
+    float primaryStrength = 0.0;
     for (int i = 0; i < MAX_DIR_LIGHTS; i++) {
         if (i < u_dirLightCount) {
             vec3 lColor = u_dirLights[i].color;
             float lStrength = clamp(max(lColor.r, max(lColor.g, lColor.b)), 0.0, 1.0);
             if (lStrength > 0.001) {
                 vec3 lDir = normalize(u_dirLights[i].direction);
+                if (lStrength > primaryStrength) {
+                    primaryStrength = lStrength;
+                    primaryLightDir = lDir;
+                }
                 float ndotl = dot(N, lDir);
                 float smoothDiff = smoothstep(-0.22, 0.85, ndotl);
                 totalDirLight += lColor * (0.28 + 0.96 * smoothDiff) * smoothDiff;
@@ -77,6 +125,11 @@ void main() {
             }
         }
     }
+
+    float shadow = computeShadowFactor(v_worldPosition, N, primaryLightDir);
+    float directVis = 1.0 - shadow;
+    totalDirLight *= directVis;
+    maxLitWeight *= directVis;
 
     vec3 litColor = grassBase * (coolShadow * mix(1.0, 0.46, maxLitWeight) + totalDirLight);
     litColor += u_shadowTintColor * (1.0 - maxLitWeight) * (0.08 + 0.07 * u_duskFactor);

@@ -110,6 +110,34 @@ public class ForestManager {
         return visibleList;
     }
 
+    /**
+     * Gom danh sách vật thể đổ bóng (cây thông, thông cổ thụ, gốc cây, thân gỗ, đá tảng)
+     * trong bán kính {@code radius} quanh tâm vùng chiếu bóng (bỏ qua cỏ và đá cuội nhỏ).
+     */
+    public List<ForestPlacement> collectShadowCasters(
+        float centerX,
+        float centerY,
+        float radius,
+        List<ForestPlacement> out
+    ) {
+        out.clear();
+        float maxDistSq = radius * radius;
+        for (List<ForestPlacement> list : chunkForests.values()) {
+            for (int i = 0; i < list.size(); i++) {
+                ForestPlacement p = list.get(i);
+                if (p.spec.kind == ForestPropSpec.Kind.GRASS || p.spec.kind == ForestPropSpec.Kind.PEBBLE) {
+                    continue;
+                }
+                float dx = p.x - centerX;
+                float dy = p.y - centerY;
+                if (dx * dx + dy * dy <= maxDistSq) {
+                    out.add(p);
+                }
+            }
+        }
+        return out;
+    }
+
     public int getActiveChunkCount() {
         return chunkForests.size();
     }

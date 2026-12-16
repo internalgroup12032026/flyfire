@@ -17,13 +17,14 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
 import flyfire.data.config.GameSettings;
+import flyfire.data.manager.AssetPaths;
 
 /**
  * Cửa sổ Settings hiển thị trên MenuScreen khi người chơi bấm nút Setting.
  */
 public class SettingWindow {
 
-    private static final String MUSIC_PATH = "myMusic/New-Jeans-_Jersey-Club-Slowed-Down_.ogg";
+    private static final String MUSIC_PATH = AssetPaths.BGM_MAIN;
 
     private final AssetManager manager;
     private final ScreenViewport viewport;
@@ -40,7 +41,7 @@ public class SettingWindow {
         this.manager = manager;
         this.viewport = viewport;
 
-        Skin skin = manager.get("ui/uiskin.json", Skin.class);
+        Skin skin = manager.get(AssetPaths.UI_DEFAULT_SKIN, Skin.class);
         this.window = new Window("Settings", skin);
         buildUI(skin);
         this.window.setVisible(false);

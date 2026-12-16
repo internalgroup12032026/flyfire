@@ -4,6 +4,8 @@ import com.badlogic.gdx.assets.AssetManager;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
+
+import flyfire.data.manager.AssetPaths;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
@@ -26,7 +28,7 @@ public class labelGame {
     }
 
     private void setupUI() {
-        font = manager.get("myUI/font/font.fnt", BitmapFont.class);
+        font = manager.get(AssetPaths.UI_CUSTOM_FONT, BitmapFont.class);
         uiMenu.applyNearestFilter(font);
 
         Label.LabelStyle lStyle = new Label.LabelStyle();

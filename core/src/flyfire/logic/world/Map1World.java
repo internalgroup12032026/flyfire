@@ -149,6 +149,20 @@ public class Map1World {
         }
     }
 
+    public void setTimeHours(float totalGameHours) {
+        TimeOfDayController tod = lightingSystem.getTimeOfDayController();
+        if (tod != null) {
+            tod.setTimeHours(totalGameHours, lightingSystem.getLightEnvironment());
+        }
+    }
+
+    public void setTimePaused(boolean paused) {
+        TimeOfDayController tod = lightingSystem.getTimeOfDayController();
+        if (tod != null) {
+            tod.setPaused(paused);
+        }
+    }
+
     public Color getSkyColor() {
         return lightingSystem.getSkyColor();
     }

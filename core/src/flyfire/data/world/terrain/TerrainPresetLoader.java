@@ -5,12 +5,14 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 import com.badlogic.gdx.utils.Json;
 
+import flyfire.data.manager.AssetPaths;
+
 /**
- * Nạp {@link TerrainPreset} từ thư mục {@code assets/terrain/<id>.json} bằng libGDX {@link Json}.
+ * Nạp {@link TerrainPreset} từ thư mục {@code assets/config/terrain/<id>.json} bằng libGDX {@link Json}.
  */
 public final class TerrainPresetLoader {
 
-    public static final String TERRAIN_DIR = "terrain/";
+    public static final String TERRAIN_DIR = AssetPaths.TERRAIN_PRESET_DIR;
 
     private TerrainPresetLoader() {
     }

@@ -313,6 +313,36 @@ public class ChunkManager implements Disposable {
         return out;
     }
 
+    /**
+     * Gom các chunk có mesh trong bán kính {@code radius} quanh tâm {@code (centerX, centerY)}
+     * để phục vụ pass đổ bóng (bao gồm cả sườn đồi nằm ngoài frustum camera chính).
+     */
+    public List<Chunk> collectWithinRadius(float centerX, float centerY, float radius, List<Chunk> out) {
+        out.clear();
+        if (loadedChunkCount == 0) {
+            return out;
+        }
+        float halfSize = SIZE * 0.5f;
+        float maxDist = radius + SIZE * 0.8f;
+        float maxDistSq = maxDist * maxDist;
+
+        for (HashMap<Long, Chunk> column : chunkManager.values()) {
+            for (Chunk chunk : column.values()) {
+                if (chunk.getCurrentMesh() == null) {
+                    continue;
+                }
+                float cx = (float) chunk.getWorldOriginX() + halfSize;
+                float cy = (float) chunk.getWorldOriginY() + halfSize;
+                float dx = cx - centerX;
+                float dy = cy - centerY;
+                if (dx * dx + dy * dy <= maxDistSq) {
+                    out.add(chunk);
+                }
+            }
+        }
+        return out;
+    }
+
     public TerrainGenerator getTerrainGenerator() {
         return terrainGenerator;
     }

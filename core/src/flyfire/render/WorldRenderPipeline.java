@@ -19,6 +19,7 @@ import flyfire.data.world.light.LightEnvironment;
 import flyfire.data.world.terrain.TerrainMaterial;
 import flyfire.logic.world.Map1World;
 import flyfire.render.environment.AmongTreesPostOverlay;
+import flyfire.render.environment.ShadowMapRenderer;
 import flyfire.render.environment.SkyRenderer;
 import flyfire.render.shader.ShaderCatalog;
 import flyfire.render.world.ForestRenderer;
@@ -26,7 +27,7 @@ import flyfire.render.world.TerrainShaderRenderer;
 
 /**
  * Pipeline điều phối toàn bộ quá trình render 3D của thế giới:
- * {@code Sky → Terrain → Forest → Post-Processing}.
+ * {@code Shadow Map → Sky → Terrain → Forest → Post-Processing}.
  * <p>
  * Tách hoàn toàn các tài nguyên GPU, shader và thứ tự vẽ khỏi {@link Map1World} (tầng {@code logic})
  * và {@code Map1Screen} (tầng {@code ui}).
@@ -36,11 +37,15 @@ public class WorldRenderPipeline implements Disposable {
     private final TerrainShaderRenderer terrainRenderer;
     private final ForestRenderer forestRenderer;
     private final SkyRenderer skyRenderer;
+    private final ShadowMapRenderer shadowMapRenderer;
     private final AmongTreesPostOverlay postOverlay;
 
     private final List<Texture> slotTextures = new ArrayList<Texture>();
     private final List<Texture> ownedTextures = new ArrayList<Texture>();
     private final List<Chunk> visibleChunks = new ArrayList<Chunk>();
+    private final List<Chunk> shadowChunks = new ArrayList<Chunk>();
+    private final List<ForestPlacement> shadowCasters = new ArrayList<ForestPlacement>();
+    private final Vector3 tmpShadowFocus = new Vector3();
 
     private boolean disposed = false;
 
@@ -57,6 +62,7 @@ public class WorldRenderPipeline implements Disposable {
 
         this.forestRenderer = new ForestRenderer();
         this.skyRenderer = new SkyRenderer();
+        this.shadowMapRenderer = new ShadowMapRenderer();
         this.postOverlay = new AmongTreesPostOverlay(world.getWorldSeed());
     }
 
@@ -86,6 +92,30 @@ public class WorldRenderPipeline implements Disposable {
         }
 
         LightEnvironment lightEnv = world.getLightEnvironment();
+
+        // Pass 0: Shadow Map định hướng theo Mặt Trời / Mặt Trăng (địa hình + cây + đá tảng)
+        shadowMapRenderer.computeFocusCenter(camera, tmpShadowFocus);
+        world.getChunkManager().collectWithinRadius(
+            tmpShadowFocus.x,
+            tmpShadowFocus.y,
+            ShadowMapRenderer.SHADOW_CASTER_RADIUS,
+            shadowChunks
+        );
+        world.getForestManager().collectShadowCasters(
+            tmpShadowFocus.x,
+            tmpShadowFocus.y,
+            ShadowMapRenderer.SHADOW_CASTER_RADIUS,
+            shadowCasters
+        );
+        shadowMapRenderer.renderShadowMap(
+            camera,
+            lightEnv,
+            terrainRenderer,
+            shadowChunks,
+            forestRenderer,
+            shadowCasters
+        );
+
         Color sky = world.getSkyColor();
         Gdx.gl.glClearColor(sky.r, sky.g, sky.b, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
@@ -97,7 +127,7 @@ public class WorldRenderPipeline implements Disposable {
         Gdx.gl.glDepthMask(false);
         skyRenderer.render(camera, lightEnv);
 
-        // Pass 2: Địa hình & rừng thông 3D
+        // Pass 2: Địa hình & rừng thông 3D (có nhận bóng đổ 3x3 PCF)
         Gdx.gl.glDepthMask(true);
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
         Gdx.gl.glDepthFunc(GL20.GL_LEQUAL);
@@ -110,11 +140,12 @@ public class WorldRenderPipeline implements Disposable {
             world.getTerrainMaterial(),
             slotTextures,
             lightEnv,
-            visibleChunks
+            visibleChunks,
+            shadowMapRenderer
         );
 
         List<ForestPlacement> visibleForest = world.getForestManager().collectVisible(camera);
-        forestRenderer.render(camera, lightEnv, visibleForest);
+        forestRenderer.render(camera, lightEnv, visibleForest, shadowMapRenderer);
 
         // Pass 3: Hậu kỳ (đom đóm, lóa chói bình minh/hoàng hôn tàn, lục giác lens flare & vignette)
         Gdx.gl.glDisable(GL20.GL_CULL_FACE);
@@ -137,6 +168,7 @@ public class WorldRenderPipeline implements Disposable {
         }
         disposed = true;
         skyRenderer.dispose();
+        shadowMapRenderer.dispose();
         postOverlay.dispose();
         forestRenderer.dispose();
         terrainRenderer.dispose();
@@ -148,5 +180,7 @@ public class WorldRenderPipeline implements Disposable {
         ownedTextures.clear();
         slotTextures.clear();
         visibleChunks.clear();
+        shadowChunks.clear();
+        shadowCasters.clear();
     }
 }

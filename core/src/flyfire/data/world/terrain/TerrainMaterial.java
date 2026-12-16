@@ -16,31 +16,31 @@ public class TerrainMaterial {
     public static final float DEFAULT_TEXTURE_SCALE = 0.25f;
     public static final float DEFAULT_SLOPE_BLEND_HALF_WIDTH = 0.04f;
 
-    public static final String DEFAULT_ATLAS_PATH = "texture/grass.png";
-    public static final String DEFAULT_VERTEX_SHADER = "shaders/terrain.vert";
-    public static final String DEFAULT_FRAGMENT_SHADER = "shaders/terrain.frag";
+    public static final String DEFAULT_ATLAS_PATH = "textures/terrain/grass.png";
+    public static final String DEFAULT_VERTEX_SHADER = "shaders/among_trees.vert";
+    public static final String DEFAULT_FRAGMENT_SHADER = "shaders/among_trees.frag";
 
     private static final Map<String, String> MATERIAL_TEXTURE_PATHS;
 
     static {
         Map<String, String> map = new HashMap<String, String>();
-        map.put("grass", "texture/grass.png");
-        map.put("dry_grass", "texture/grass_dry.png");
-        map.put("grass_dry", "texture/grass_dry.png");
-        map.put("dirt", "texture/dirt.png");
-        map.put("grass_light", "texture/grass_light.png");
-        map.put("light_grass", "texture/grass_light.png");
-        map.put("stone", "texture/stone.png");
-        map.put("rock", "texture/stone.png");
-        map.put("snow", "texture/snow.png");
-        map.put("red_soil", "texture/red_soil.png");
-        map.put("sandstone", "texture/sandstone.png");
-        map.put("silt", "texture/silt.png");
-        map.put("sand", "texture/sand.png");
-        map.put("white_sand", "texture/white_sand.png");
-        map.put("water", "texture/water.png");
-        map.put("water_deep", "texture/water_deep.png");
-        map.put("water_shallow", "texture/water_shallow.png");
+        map.put("grass", "textures/terrain/grass.png");
+        map.put("dry_grass", "textures/terrain/grass_dry.png");
+        map.put("grass_dry", "textures/terrain/grass_dry.png");
+        map.put("dirt", "textures/terrain/dirt.png");
+        map.put("grass_light", "textures/terrain/grass_light.png");
+        map.put("light_grass", "textures/terrain/grass_light.png");
+        map.put("stone", "textures/terrain/stone.png");
+        map.put("rock", "textures/terrain/stone.png");
+        map.put("snow", "textures/terrain/snow.png");
+        map.put("red_soil", "textures/terrain/red_soil.png");
+        map.put("sandstone", "textures/terrain/sandstone.png");
+        map.put("silt", "textures/terrain/silt.png");
+        map.put("sand", "textures/terrain/sand.png");
+        map.put("white_sand", "textures/terrain/white_sand.png");
+        map.put("water", "textures/terrain/water.png");
+        map.put("water_deep", "textures/terrain/water_deep.png");
+        map.put("water_shallow", "textures/terrain/water_shallow.png");
         MATERIAL_TEXTURE_PATHS = Collections.unmodifiableMap(map);
     }
 
@@ -106,11 +106,11 @@ public class TerrainMaterial {
      */
     public static String resolveTexturePath(String materialId) {
         if (materialId == null || materialId.trim().isEmpty()) {
-            return "texture/grass.png";
+            return "textures/terrain/grass.png";
         }
         String key = materialId.trim().toLowerCase(Locale.ROOT);
         String mapped = MATERIAL_TEXTURE_PATHS.get(key);
-        return mapped != null ? mapped : "texture/" + key + ".png";
+        return mapped != null ? mapped : "textures/terrain/" + key + ".png";
     }
 
     /**
@@ -147,8 +147,8 @@ public class TerrainMaterial {
      */
     public static TerrainMaterial plains() {
         return new Builder()
-            .slot("grass_light", "texture/grass_light.png", DEFAULT_TEXTURE_SCALE)
-            .slot("dry_grass", "texture/grass_dry.png", DEFAULT_TEXTURE_SCALE)
+            .slot("grass_light", "textures/terrain/grass_light.png", DEFAULT_TEXTURE_SCALE)
+            .slot("dry_grass", "textures/terrain/grass_dry.png", DEFAULT_TEXTURE_SCALE)
             .textureScale(DEFAULT_TEXTURE_SCALE)
             .slopeRange(0.75f, 0.95f)
             .build();
@@ -167,13 +167,13 @@ public class TerrainMaterial {
         }
 
         return new Builder()
-            .slot("grass_light", "texture/grass_light.png", DEFAULT_TEXTURE_SCALE)
-            .slot("dry_grass", "texture/grass_dry.png", DEFAULT_TEXTURE_SCALE)
-            .slot("silt", "texture/silt.png", DEFAULT_TEXTURE_SCALE)
-            .slot("sandstone", "texture/sandstone.png", DEFAULT_TEXTURE_SCALE)
-            .slot("red_soil", "texture/red_soil.png", DEFAULT_TEXTURE_SCALE)
-            .slot("stone", "texture/stone.png", DEFAULT_TEXTURE_SCALE)
-            .slot("snow", "texture/snow.png", DEFAULT_TEXTURE_SCALE)
+            .slot("grass_light", "textures/terrain/grass_light.png", DEFAULT_TEXTURE_SCALE)
+            .slot("dry_grass", "textures/terrain/grass_dry.png", DEFAULT_TEXTURE_SCALE)
+            .slot("silt", "textures/terrain/silt.png", DEFAULT_TEXTURE_SCALE)
+            .slot("sandstone", "textures/terrain/sandstone.png", DEFAULT_TEXTURE_SCALE)
+            .slot("red_soil", "textures/terrain/red_soil.png", DEFAULT_TEXTURE_SCALE)
+            .slot("stone", "textures/terrain/stone.png", DEFAULT_TEXTURE_SCALE)
+            .slot("snow", "textures/terrain/snow.png", DEFAULT_TEXTURE_SCALE)
             .textureScale(DEFAULT_TEXTURE_SCALE)
             .slopeRange(start, end)
             .build();
@@ -252,7 +252,7 @@ public class TerrainMaterial {
 
         public TerrainMaterial build() {
             if (slots.isEmpty()) {
-                slot("grass", "texture/grass.png", textureScale);
+                slot("grass", "textures/terrain/grass.png", textureScale);
             }
             return new TerrainMaterial(slots, textureScale, slopeStart, slopeEnd);
         }

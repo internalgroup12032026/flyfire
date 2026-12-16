@@ -15,6 +15,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
 import flyfire.app.App;
+import flyfire.data.manager.AssetPaths;
 import flyfire.logic.world.Map1World;
 import flyfire.render.world.TerrainMeshBuilder;
 import flyfire.ui.loading.LoadingStage;
@@ -54,7 +55,7 @@ public class Map1LoadingScreen extends ScreenAdapter {
         this.viewport = new ScreenViewport();
         this.stage = new LoadingStage(manager, viewport);
 
-        Skin skin = manager.get("ui/uiskin.json", Skin.class);
+        Skin skin = manager.get(AssetPaths.UI_DEFAULT_SKIN, Skin.class);
         this.statusLabel = new Label("Generating map1... 0%", skin);
         this.statusLabel.setFontScale(1.0f);
         this.statusLabel.pack();

@@ -74,6 +74,14 @@ public class Map1PlayerController {
         cameraController.syncToPosition(player.pos);
     }
 
+    public void teleport(float x, float y, Float z) {
+        float targetZ = (z != null) ? z.floatValue() : (world.getHeightAt(x, y) + config.spawnHeightOffset);
+        player.pos.set(x, y, targetZ);
+        player.vel.setZero();
+        player.onGround = false;
+        cameraController.syncToPosition(player.pos);
+    }
+
     public void update(float delta) {
         inputController.poll(delta);
         PlayerInputState input = inputController.getState();

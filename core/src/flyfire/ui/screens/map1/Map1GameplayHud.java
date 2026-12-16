@@ -51,7 +51,8 @@ public class Map1GameplayHud {
         if (tod != null) {
             String clockText = String.format(
                 Locale.US,
-                "%s  %s%s",
+                "Day %d  %s  %s%s",
+                tod.getDayCount(),
                 tod.getFormattedClock(),
                 tod.getPhaseName(),
                 tod.isPaused() ? " (Paused)" : ""

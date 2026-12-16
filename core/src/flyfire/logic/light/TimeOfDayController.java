@@ -135,6 +135,8 @@ public class TimeOfDayController {
 
     private float timeOfDay;
     private float moonTimeOfDay;
+    private final float initialMoonPhase;
+    private int dayCount = 1;
     private float dayDurationSeconds;
     private float moonCycleSeconds;
     private float lastEclipseFactor = 0f;
@@ -164,7 +166,8 @@ public class TimeOfDayController {
     ) {
         this.timeOfDay = normalizeTime(startTime);
         this.dayDurationSeconds = Math.max(10.0f, dayDurationSeconds);
-        this.moonTimeOfDay = normalizeTime(startMoonPhase);
+        this.initialMoonPhase = normalizeTime(startMoonPhase);
+        this.moonTimeOfDay = this.initialMoonPhase;
         this.moonCycleSeconds = Math.max(10.0f, moonCycleSeconds);
     }
 
@@ -174,7 +177,11 @@ public class TimeOfDayController {
             twilightFlashRemaining = Math.max(0f, twilightFlashRemaining - clampedDelta);
         }
         if (!paused && clampedDelta > 0f) {
-            timeOfDay = normalizeTime(timeOfDay + clampedDelta / dayDurationSeconds);
+            float rawNext = timeOfDay + clampedDelta / dayDurationSeconds;
+            if (rawNext >= 1.0f) {
+                dayCount += (int) Math.floor(rawNext);
+            }
+            timeOfDay = normalizeTime(rawNext);
             moonTimeOfDay = normalizeTime(moonTimeOfDay + clampedDelta / moonCycleSeconds);
         }
         applyTo(env);
@@ -364,10 +371,43 @@ public class TimeOfDayController {
      * Tua đồng thời cả chu kỳ Mặt Trời (24p) và Mặt Trăng (20p) theo đúng tỉ lệ tốc độ thực ({@code 6:5}).
      */
     public void advanceTime(float deltaNormalizedSun, LightEnvironment env) {
-        timeOfDay = normalizeTime(timeOfDay + deltaNormalizedSun);
+        float rawNext = timeOfDay + deltaNormalizedSun;
+        if (rawNext >= 1.0f) {
+            dayCount += (int) Math.floor(rawNext);
+        } else if (rawNext < 0.0f) {
+            dayCount = Math.max(1, dayCount + (int) Math.floor(rawNext));
+        }
+        timeOfDay = normalizeTime(rawNext);
         float moonRatio = dayDurationSeconds / moonCycleSeconds;
         moonTimeOfDay = normalizeTime(moonTimeOfDay + deltaNormalizedSun * moonRatio);
         applyTo(env);
+    }
+
+    /**
+     * Đặt thời gian tuyệt đối theo đơn vị giờ trong game (1 đơn vị = 1 giờ game = 1 phút thực ở chu kỳ 24p/ngày).
+     * Ví dụ: {@code 24} -> {@code Day 2, 00:00}; {@code 25} -> {@code Day 2, 01:00}.
+     */
+    public void setTimeHours(float totalGameHours, LightEnvironment env) {
+        float clampedHours = Math.max(0.0f, totalGameHours);
+        int daysElapsed = (int) Math.floor(clampedHours / 24.0f);
+        float hourInDay = clampedHours - daysElapsed * 24.0f;
+
+        this.dayCount = 1 + daysElapsed;
+        this.timeOfDay = normalizeTime(hourInDay / 24.0f);
+
+        float moonRatio = dayDurationSeconds / moonCycleSeconds;
+        this.moonTimeOfDay = normalizeTime(initialMoonPhase + (clampedHours / 24.0f) * moonRatio);
+        this.prevSunZ = Float.NaN;
+        this.twilightFlashRemaining = 0.0f;
+        applyTo(env);
+    }
+
+    public int getDayCount() {
+        return dayCount;
+    }
+
+    public float getTotalGameHours() {
+        return (dayCount - 1) * 24.0f + timeOfDay * 24.0f;
     }
 
     public void setTimeOfDay(float normalizedTime, LightEnvironment env) {

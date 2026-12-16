@@ -1,136 +1,123 @@
 # Hướng phát triển Môi trường & Bầu trời (`flyfire`)
 
-> Tài liệu ghi nhận các góp ý và hạng mục tinh chỉnh tiếp theo cho hệ thống ánh sáng Ngày/Đêm, Hoàng hôn/Bình minh, hiệu ứng quang học và sao băng của `flyfire` (ghi nhận `2026-12-13` từ Suesen).
+> Tài liệu ghi nhận các góp ý và hạng mục tinh chỉnh cho hệ thống ánh sáng Ngày/Đêm, Hoàng hôn/Bình minh, hiệu ứng quang học, sao băng và tài nguyên thế giới của `flyfire` (ghi nhận `2026-12-13` từ Suesen; cập nhật trạng thái thực thi `2026-12-16`).
 
 ---
 
-## 1. Làm mượt chuyển giao ánh sáng khi Mặt Trời lặn
+## 1. `[Đã hoàn thành]` Làm mượt chuyển giao ánh sáng khi Mặt Trời lặn
 
-- **Vấn đề hiện tại:**
+- **Vấn đề trước đây:**
   - Trong `flyfire.logic.light.TimeOfDayController`, tại ngưỡng `trueSunDir.z >= -0.02f` chuyển sang nhánh ban đêm (`< -0.02f`), nguồn sáng định hướng chính `"sun"` đổi hướng tức thời sang hướng Mặt Trăng (hoặc nguồn sáng đỉnh đầu), làm ánh sáng địa hình và bóng đổ chuyển pha chưa thật sự liền mạch khi Mặt Trời khuất hẳn đường chân trời.
-- **Hướng xử lý dự kiến:**
-  - **Loại bỏ hoàn toàn nguồn sáng đỉnh đầu** (overhead light) khi chuyển sang ban đêm.
-  - Tách Mặt Trời (`"sun"`) và Mặt Trăng (`"moon"`) thành **2 `DirectionalLight` độc lập** trong `LightEnvironment` (shader hiện đã khai báo sẵn `MAX_DIR_LIGHTS = 2`).
-  - Dùng `smoothstep(-0.08f, +0.08f, trueSunDir.z)` để giảm dần cường độ Mặt Trời về `0` một cách liên tục trong khi ánh Trăng (nếu Trăng đang trên chân trời) tăng dần êm ái, loại bỏ hoàn toàn bước nhảy chuyển nguồn sáng lúc hoàng hôn tắt nắng.
+- **Đã triển khai:**
+  - [x] **Loại bỏ hoàn toàn nguồn sáng đỉnh đầu** (overhead light) khi chuyển sang ban đêm (`TimeOfDayController`).
+  - [x] Tách Mặt Trời (`"sun"`) và Mặt Trăng (`"moon"`) thành **2 `DirectionalLight` độc lập** trong `LightEnvironment` (đồng bộ trong `among_trees.frag` và `pine_tree.frag` với `MAX_DIR_LIGHTS = 2`).
+  - [x] Dùng `smoothStep(-0.08f, +0.08f, env.trueSunDir.z)` để giảm dần cường độ Mặt Trời về `0` một cách liên tục trong khi ánh Trăng (khi Trăng ở trên chân trời) tăng dần êm ái, loại bỏ hoàn toàn bước nhảy chuyển nguồn sáng lúc hoàng hôn tắt nắng.
 
 ---
 
-## 2. Hoàng hôn & Bình minh chói bất thường + Tia sáng vàng cuối
+## 2. `[Đã hoàn thành]` Hoàng hôn & Bình minh chói bất thường + Dải sáng rộng
 
-- **Mục tiêu thị giác:**
-  - Tăng cảm giác lóa/chói mạnh bất thường (overbright glare & bloom cường độ cao) tại 2 thời khắc **Bình minh (`Dawn`)** và **Hoàng hôn (`Dusk`)** khi nhìn về phía Mặt Trời sát chân trời.
-  - Khi Mặt Trời sắp lặn hoặc vừa lặn sát rìa đường chân trời, bổ sung **các dải sáng vàng (crepuscular rays / last golden sunbeams)** chiếu rọi qua màn sương đến tận cuối pha hoàng hôn trước khi tắt hẳn sang đêm.
-  - **Lưu ý chỉnh sửa:** Các tia sáng hiện tại quá mỏng (như cây kim); cần viết lại để mở rộng bề ngang và làm mềm biên tia sáng, tạo cảm giác như **các dải sáng** thực sự thay vì các đường mảnh.
-- **Hướng tích hợp dự kiến:**
-  - Mở rộng `sky_dome.frag` và `AmongTreesPostOverlay.java` theo `duskFactor` và góc cao `trueSunDir.z ∈ [-0.05, 0.18]` để tạo các tia nắng tỏa hướng tâm quanh vị trí chiếu của Mặt Trời trên màn hình.
+- **Mục tiêu thị giác & tinh chỉnh thực tế:**
+  - [x] Hiệu ứng lóa/chói mạnh bất thường (overbright glare & bloom cường độ cao) tại 2 thời khắc **vừa Bình minh** và **Hoàng hôn tàn** (`twilightFlashFactor` / `u_twilightFlash` kéo dài ~`3.0s` rồi dịu về bình thường) trong `TimeOfDayController`, `sky_dome.frag` và `AmongTreesPostOverlay`.
+  - [x] Mở rộng bề ngang và làm mềm biên dải sáng trên vòm trời (`sky_dome.frag`) thay cho tia mảnh như kim, đồng thời loại bỏ pass xuyên sáng qua cây (`GoldenGodRayRenderer` và `leafTranslucency`) theo yêu cầu tinh chỉnh sau đó.
+  - [x] Bổ sung 3 lớp hào quang phát sáng quanh Mặt Trời ở `sky_dome.frag` (dày nhất giữa trưa, nhạt dần lúc chiều, tắt hẳn khi hoàng hôn/tối) và chỉnh hoàng hôn ấm sắc cam cháy hơn.
 
 ---
 
-## 3. Khối lục giác mờ ảo khi nhìn vào Mặt Trời / Mặt Trăng
+## 3. `[Đã hoàn thành]` Khối lục giác mờ ảo khi nhìn vào Mặt Trời / Mặt Trăng
 
-- **Mục tiêu thị giác:**
-  - Khi hướng camera nhìn về phía **Mặt Trời** hoặc **Mặt Trăng**, hiển thị thêm chuỗi **các khối lục giác mờ ảo (hexagonal lens flare ghosts / aperture bokeh)** nằm dọc trục nối từ vị trí thiên thể đi qua tâm màn hình.
-- **Hướng tích hợp dự kiến:**
-  - Bổ sung pass vẽ các đa giác 6 cạnh mềm (hexagonal SDF hoặc polygon gradient) trong `AmongTreesPostOverlay.java` với độ mờ tỉ lệ theo `dot(camDir, celestialDir)`, đổi sắc vàng cam (Mặt Trời) / bạc xanh nhẹ (Mặt Trăng) và tự tắt khi bị nhật thực che hoặc thiên thể dưới đường chân trời.
-
----
-
-## 4. Sao băng: Biên độ đuôi dài `1x → 3x` và thời gian tồn tại `1s → 2s`
-
-- **Mục tiêu thị giác:**
-  - Trong `flyfire.ui.render.SkyRenderer`, mở rộng ngẫu nhiên độ dài đuôi (`trailAngle`) của sao băng:
-    - **Min:** giữ bằng mức hiện tại (`~0.30 rad` ≈ `17°` góc trời).
-    - **Max:** tăng lên **gấp 3 lần** (`~0.90 rad` ≈ `52°`) để có những vệt sao băng dài rõ rệt băng ngang vòm trời.
-  - **Thời gian tồn tại (`lifetime`):** tăng biên độ từ khoảng `~1s` thành **`1.0s → 2.0s`** trước khi mờ dần hết, đồng bộ tốc độ góc (`angularSpeed`) để vẫn giữ cảm giác bay nhanh trên đầu.
+- **Đã triển khai:**
+  - [x] Sinh texture đa giác 6 cạnh mềm (`createHexagonBokehTexture` bằng hexagonal SDF) và vẽ chuỗi 6 khối lục giác dọc trục thiên thể đi qua tâm màn hình trong `flyfire.render.environment.AmongTreesPostOverlay`.
+  - [x] Đổi sắc vàng cam cho Mặt Trời (phóng to `1.40x`) và bạc xanh nhẹ cho Mặt Trăng (`1.00x`), độ mờ tỉ lệ theo hướng nhìn camera và tự tắt khi nhật thực hoặc thiên thể dưới đường chân trời.
 
 ---
 
-## 5. Sương mù theo chu kỳ Ngày / Đêm
+## 4. `[Đã hoàn thành]` Sao băng: Biên độ đuôi dài `1x → 3x` và thời gian tồn tại `1s → 2s`
 
-- **Bình minh & Hoàng hôn (chuyển giao ngày/đêm):** tăng lượng sương mù lên rõ rệt để tạo không khí mờ ảo lúc giao thời.
-- **Ban ngày (sáng):** giảm mạnh lượng sương mù để tầm nhìn thoáng và rõ nét.
-- **Ban đêm (tối):** tăng lượng sương mù trở lại để tạo chiều sâu và cảm giác u tối.
-
----
-
-## 6. Quy tắc spawn cây
-
-- Viết lại logic spawn cây sao cho **khoảng cách tối thiểu giữa hai cây là `0.2 m`** (theo đơn vị quy ước trong game).
+- **Đã triển khai:**
+  - [x] Trong `flyfire.render.environment.SkyRenderer`, mở rộng ngẫu nhiên độ dài đuôi (`trailAngle`) của sao băng từ `0.30 rad` (~`17°`, `1x`) đến `0.90 rad` (~`52°`, `3x`).
+  - [x] Mở rộng thời gian tồn tại (`lifetime`) thành **`1.0s → 2.0s`** và đồng bộ tốc độ góc (`angularSpeed`) để giữ cảm giác bay nhanh trên đỉnh đầu.
 
 ---
 
-## 7. Hệ thống cỏ low-poly & quy ước vùng trống quanh gốc cây (`2026-12-15`)
+## 5. `[Đã hoàn thành]` Sương mù theo chu kỳ Ngày / Đêm
 
-- **Tài nguyên model & texture đã cập nhật (`assets/model/`):**
-  - `grass_palette.png` (`64×64`): texture bảng màu cơ bản phong cách low-poly, sử dụng vùng `v >= 0.5` để đồng bộ tán xạ ánh sáng với `pine_tree.frag` và tự loại khỏi `godray_occluder.frag`.
-  - `grass_ground_01.glb` (**cỏ nền**, cao `-0.04m .. 0.36m`, `WindSway` `3.6s`).
-  - `grass_ground_02.glb` (**cỏ nền cụm đệm thấp rộng**, cao `-0.04m .. 0.29m`, `WindSway` `3.4s`).
-  - `grass_ground_03.glb` (**cỏ nền ngọn cong rủ**, cao `-0.04m .. 0.42m`, `WindSway` `3.8s`).
-  - `grass_ground_04.glb` (**cỏ nền đa cụm ngả nắng vàng**, cao `-0.04m .. 0.35m`, `WindSway` `3.7s`).
-  - `grass_flower_01.glb` (**hoa & cỏ**, cao `-0.04m .. 0.60m`, `WindSway` `4.0s`).
-  - `grass_tall_01.glb` (**cỏ cao**, cao `-0.05m .. 1.26m`, `WindSway` `4.4s`).
-- **Quy ước spawn cỏ bắt buộc:**
-  - **Cỏ (`Kind.GRASS`) luôn KHÔNG spawn trong vùng hình tròn bán kính `1.0 m` lấy tâm của mỗi cây (`Kind.TREE`) làm gốc** (`ForestGenerator.TREE_GRASS_CLEAR_RADIUS = 1.0f`).
-  - Vùng loại trừ `1.0 m` được kiểm tra xuyên suốt ranh giới chunk (`[minX - 1.0, maxX + 1.0] × [minY - 1.0, maxY + 1.0]`) để đảm bảo cỏ ở chunk kế cận cũng không mọc lấn vào gốc cây sát biên.
+- **Đã triển khai:** trong `TimeOfDayController` + `LightingSystem` + `among_trees.frag` + `pine_tree.frag`:
+  - [x] **Bình minh & Hoàng hôn:** tăng sương mù lên rõ rệt (`densityScale = 1.72x`) tạo không khí mờ ảo lúc giao thời.
+  - [x] **Ban ngày:** giảm mạnh sương mù (`densityScale = 0.36x`) để tầm nhìn thoáng và rõ nét.
+  - [x] **Ban đêm:** tăng sương mù trở lại (`densityScale = 1.42x`) kết hợp tông màu đen + xanh ngọc lam để tạo chiều sâu u tối.
 
 ---
 
-## 8. Bộ model Thông cổ thụ `30–50 m`, Gốc gãy tự nhiên & Thân ngã rỗng ruột (`2026-12-15`)
+## 6. `[Đã hoàn thành]` Quy tắc spawn cây
 
-- **4 model thông cổ thụ (`30 m → 50 m`, animation `WindSway` nhẹ, dùng `pine_palette.png`):**
-  - `pine_ancient_01.glb` (`33.8 m`, `WindSway 6.8 s`)
-  - `pine_ancient_02.glb` (`40.04 m`, `WindSway 7.4 s`)
-  - `pine_ancient_03.glb` (`49.4 m`, `WindSway 8.2 s`)
-  - `pine_ancient_04_bare.glb` (`35.5 m`, **trụi lá / leafless dead snag**, `0` đỉnh lá, `WindSway 7.0 s`)
-- **2 model gốc cây gãy tự nhiên (tĩnh):**
-  - `pine_stump_04_natural.glb` (cao `~3.05 m`, rễ bạnh & đỉnh gãy nhiều mảnh tước tự nhiên)
-  - `pine_stump_05_split.glb` (cao `~3.66 m`, thân gãy xẻ chéo bất đối xứng lộ lõi gỗ)
-- **1 model thân cây ngã rỗng ruột (tĩnh):**
-  - `pine_log_03_hollow.glb` (nằm dọc trục `X`, dài `~5.8 m`, lõi rỗng thông 2 đầu kèm khe mục mở ở hông trên để nhìn xuyên vào lòng rỗng)
-- **Tích hợp sinh thế giới:** Thông cổ thụ thuộc `Kind.TREE` (`ForestPropSpec.ANCIENT_TREES`), xuất hiện trong rừng sâu (`grove > 0.56f`) ở chiều cao `30.0–50.0 m` và tuân thủ cùng quy ước không spawn cỏ trong bán kính `1.0 m` quanh tâm cây.
+- [x] Đã cập nhật `ForestGenerator.MIN_SPACING_GAP = 0.2f` để giữ **khoảng cách hở tối thiểu giữa hai cá thể là `0.2 m`** (theo đơn vị quy ước trong game).
 
 ---
 
-## 9. Đá cuội ven đường (`0.01–0.20 m`) & Đá tảng (`1.0–2.0 m`) (`2026-12-15`)
+## 7. `[Đã hoàn thành]` Hệ thống cỏ low-poly & quy ước vùng trống quanh gốc cây (`2026-12-15`)
 
-- **Texture bảng màu:** `assets/model/rock_palette.png` (`64×64`), dùng vùng `v < 0.5` để `pine_tree.frag` render bề mặt đá low-poly sắc nét (`isLeaf = 0`).
-- **4 model đá cuội ven đường (`Kind.PEBBLE`, tĩnh, tầm nhìn tối đa `38 m`, bỏ qua ở pass god-ray occlusion):**
-  - `rock_pebble_01.glb` (`~0.08 m`), `rock_pebble_02.glb` (`~0.06 m`, các viên nhỏ từ `0.01 m`), `rock_pebble_03.glb` (`~0.14 m`), `rock_pebble_04.glb` (`~0.19 m`).
-- **3 model đá tảng (`Kind.BOULDER`, tĩnh, chiều cao `1.0–2.0 m`, bám sâu `-0.13 m` vào sườn dốc, giữ trong pass god-ray occlusion):**
-  - `rock_boulder_01.glb` (`~1.09 m`), `rock_boulder_02.glb` (`~1.41 m`), `rock_boulder_03.glb` (`~1.91 m`).
-
-
----
-
-## 10. Vùng phát quang (Halo/Corona) của Mặt Trăng (`2026-12-16`)
-
-- **Vấn đề hiện tại:**
-  - Trong `assets/shaders/sky_dome.frag`, vùng phát quang của Mặt Trăng (`moonHalo`) hiện chỉ là **1 lớp đơn giản** (`pow(moonAlign, 28.0) * 0.38`), nên viền sáng trông thiếu tự nhiên và hơi giả so với phần phát quang đa lớp của Mặt Trời (`middayGlow`).
-- **Hướng xử lý dự kiến:**
-  - Tách vùng phát quang của Mặt Trăng thành **nhiều lớp xếp chồng có alpha thấp và kích thước tăng dần** (tương tự ý tưởng: layer 1 kích thước nhỏ alpha `0.02`, layer 2 rộng hơn chút, layer 3 rộng hơn nữa...), giúp viền sáng chuyển mượt ra bầu trời đêm mà không bị gắt hay giả.
+- **Tài nguyên model & texture đã tích hợp (`assets/model/`):**
+  - [x] `grass_palette.png` (`64×64`): bảng màu low-poly, đồng bộ shading & render 2 mặt (`u_isGrass`, tắt `GL_CULL_FACE` tạm thời cho `Kind.GRASS` trong `ForestRenderer`).
+  - [x] `grass_ground_01.glb` (**cỏ nền**, cao `-0.04m .. 0.36m`, `WindSway` `3.6s`).
+  - [x] `grass_ground_02.glb` (**cỏ nền cụm đệm thấp rộng**, cao `-0.04m .. 0.29m`, `WindSway` `3.4s`).
+  - [x] `grass_ground_03.glb` (**cỏ nền ngọn cong rủ**, cao `-0.04m .. 0.42m`, `WindSway` `3.8s`).
+  - [x] `grass_ground_04.glb` (**cỏ nền đa cụm ngả nắng vàng**, cao `-0.04m .. 0.35m`, `WindSway` `3.7s`).
+  - [x] `grass_flower_01.glb` (**hoa & cỏ**, cao `-0.04m .. 0.60m`, `WindSway` `4.0s`).
+  - [x] `grass_tall_01.glb` (**cỏ cao**, cao `-0.05m .. 1.26m`, `WindSway` `4.4s`).
+- **Quy ước spawn cỏ đã thực thi:**
+  - [x] **Cỏ (`Kind.GRASS`) luôn KHÔNG spawn trong vùng hình tròn bán kính `1.0 m` lấy tâm của mỗi cây (`Kind.TREE`) làm gốc** (`ForestGenerator.TREE_GRASS_CLEAR_RADIUS = 1.0f`), kiểm tra xuyên suốt ranh giới chunk và đã tăng mật độ cỏ nền (`GRASS_CELL_SIZE = 1.15f`).
 
 ---
 
-## 11. Hệ thống đổ bóng (Shadows) (`2026-12-16`)
+## 8. `[Đã hoàn thành]` Bộ model Thông cổ thụ `30–50 m`, Gốc gãy tự nhiên & Thân ngã rỗng ruột (`2026-12-15`)
 
-- **Hạng mục cần bổ sung:**
-  - Triển khai **đổ bóng (shadow mapping)** cho cảnh quan (cây cối, đá tảng, địa hình) theo hướng ánh sáng chính của Mặt Trời / Mặt Trăng để tăng chiều sâu và độ chân thực cho thế giới.
-
----
-
-## 12. Tái cấu trúc bố trí Model & Module `assets` (`2026-12-16`)
-
-- **Vấn đề hiện tại:**
-  - Các file model `.glb` và texture palette đang nằm chung lộn xộn trong cùng một thư mục (`assets/model/`), gây khó quản lý khi số lượng tài nguyên tăng lên.
-- **Hướng xử lý dự kiến:**
-  - **Phân tách thư mục model theo nhóm/loại** (ví dụ: `trees/`, `grass/`, `rocks/`, `props/`...) thay vì dồn chung vào một chỗ.
-  - **Đề xuất bố trí lại module `assets/`** rõ ràng theo từng loại tài nguyên (model, textures/palettes, shaders, audio, UI...) để dễ bảo trì và mở rộng.
+- [x] **4 model thông cổ thụ (`30 m → 50 m`, animation `WindSway` nhẹ, dùng `pine_palette.png`):**
+  - `pine_ancient_01.glb` (`33.8 m`), `pine_ancient_02.glb` (`40.04 m`), `pine_ancient_03.glb` (`49.4 m`), `pine_ancient_04_bare.glb` (`35.5 m`, trụi lá).
+- [x] **2 model gốc cây gãy tự nhiên (tĩnh):** `pine_stump_04_natural.glb` (`~3.05 m`), `pine_stump_05_split.glb` (`~3.66 m`).
+- [x] **1 model thân cây ngã rỗng ruột (tĩnh):** `pine_log_03_hollow.glb` (dài `~5.8 m`, lõi rỗng thông 2 đầu).
+- [x] **Tích hợp sinh thế giới:** Đã khai báo trong `ForestPropSpec` (`ANCIENT_TREES`, `STUMPS`, `LOGS`) và spawn qua `ForestGenerator` (tuân thủ vùng trống cỏ `1.0 m` quanh tâm cây).
 
 ---
 
-## 13. Hệ thống Commands nhanh trong game (`2026-12-16`)
+## 9. `[Đã hoàn thành]` Đá cuội ven đường (`0.01–0.20 m`) & Đá tảng (`1.0–2.0 m`) (`2026-12-15`)
 
-- **Mục tiêu:**
-  - Hỗ trợ một số lệnh nhanh phục vụ test và điều chỉnh môi trường trực tiếp trong game.
-- **Tương tác UI dự kiến:**
-  - Chỉ cần nhấn phím **`/`** sẽ mở thanh nhập commands ở **góc phải dưới** màn hình.
+- [x] **Texture bảng màu:** `assets/model/rock_palette.png` (`64×64`), dùng vùng `v < 0.5` để `pine_tree.frag` render bề mặt đá low-poly sắc nét (`isLeaf = 0`).
+- [x] **4 model đá cuội ven đường (`Kind.PEBBLE`, tĩnh, tầm nhìn tối đa `38 m`):** `rock_pebble_01.glb` (`~0.08 m`), `rock_pebble_02.glb` (`~0.06 m`), `rock_pebble_03.glb` (`~0.14 m`), `rock_pebble_04.glb` (`~0.19 m`).
+- [x] **3 model đá tảng (`Kind.BOULDER`, tĩnh, chiều cao `1.0–2.0 m`, bám sâu `-0.13 m` vào sườn dốc):** `rock_boulder_01.glb` (`~1.09 m`), `rock_boulder_02.glb` (`~1.41 m`), `rock_boulder_03.glb` (`~1.91 m`).
+
+---
+
+## 10. `[Đã hoàn thành]` Vùng phát quang (Halo/Corona) của Mặt Trăng (`2026-12-16`)
+
+- **Vấn đề trước đây:**
+  - Trong `assets/shaders/sky_dome.frag`, vùng phát quang của Mặt Trăng (`moonHalo`) chỉ là **1 lớp đơn giản** (`pow(moonAlign, 28.0) * 0.38`) và bị kẹt trong nhánh `moonAlign > 0.985`, khiến viền sáng bị cắt gắt và thiếu tự nhiên.
+- **Đã triển khai:**
+  - [x] Tách vùng phát quang của Mặt Trăng thành **4 lớp đồng tâm xếp chồng** (`pow(moonAlign, 420 / 95 / 26 / 7.5)` với cường độ giảm dần `0.16 → 0.085 → 0.045 → 0.022`) và đưa ra ngoài nhánh `0.985` (kèm `smoothstep(0.55, 0.75, moonAlign)`), giúp hào quang lan mượt tự nhiên ra nền trời đêm mà không có đường cắt viền.
+
+---
+
+## 11. `[Đã hoàn thành]` Hệ thống đổ bóng (Shadows) (`2026-12-16`)
+
+- **Đã triển khai:**
+  - [x] Bổ sung `ShadowMapRenderer` (`2048×2048`, RGBA8 depth packing tương thích GLES20 / ANGLE_GLES20, căn lưới texel chống rung bóng) và cặp shader `shadow_depth.vert/.frag` (hỗ trợ cả GPU skinning `WindSway` cho cây thông & thông cổ thụ).
+  - [x] Tự động bám theo nguồn sáng chính (Mặt Trời ban ngày, Mặt Trăng ban đêm, tự tắt khi đêm không trăng / nhật thực) và đổ bóng từ địa hình, cây cối, gốc cây, thân gỗ, đá tảng (bỏ qua cỏ & đá cuội nhỏ ở pass đổ bóng).
+  - [x] Lấy mẫu 3×3 PCF mềm biên kèm slope-bias & edge fade trong `among_trees.frag` và `pine_tree.frag`.
+
+---
+
+## 12. `[Đã hoàn thành]` Tái cấu trúc bố trí Model & Module `assets` (`2026-12-16`)
+
+- **Đã triển khai:**
+  - [x] **Phân tách toàn bộ model `.glb`** từ `assets/model/` sang `assets/models/` theo 4 nhóm: `trees/` (thông & thông cổ thụ), `props/` (gốc cây & thân gỗ ngã), `grass/` (cỏ nền, hoa, cỏ cao), `rocks/` (đá cuội & đá tảng).
+  - [x] **Tái cấu trúc toàn bộ module `assets/`** thống nhất theo vai trò: `audio/music/`, `config/` (kèm `config/terrain/`), `models/`, `shaders/`, `textures/{palettes,terrain,system}/`, `ui/{default,custom}/`.
+  - [x] Tạo `flyfire.data.manager.AssetPaths` gom tập trung đường dẫn tài nguyên và cập nhật `ForestPropSpec`, `TerrainMaterial`, `TerrainPresetLoader`, `Manager`, `BugManager` cùng các lớp UI; tự động sinh lại `assets/assets.txt`.
+
+---
+
+## 13. `[Đã hoàn thành]` Hệ thống Commands nhanh trong game (`2026-12-16`)
+
+- **Đã triển khai (`flyfire.ui.screens.map1.Map1CommandBar` + `TimeOfDayController`):**
+  - [x] Nhấn phím **`/`** để mở thanh nhập lệnh ở **góc phải dưới** màn hình (tự tạm khóa điều khiển camera/hotkey khi gõ, hỗ trợ `Enter` thực thi, `Esc` đóng, `↑/↓` xem lại lịch sử lệnh, hiển thị thông báo phản hồi phía trên thanh nhập).
+  - [x] Hỗ trợ **`/time set <số>`** theo quy ước **1 đơn vị = 1 giờ trong game** (1 phút thực tế theo chu kỳ 24 phút/ngày), có đếm ngày (`Day 1`, `Day 2`, ...) hiển thị trên `Map1GameplayHud` — ví dụ `/time set 24` → `Day 2 00:00`, `/time set 25` → `Day 2 01:00`.
+  - [x] Hỗ trợ thêm các lệnh tiện ích test nhanh: `/time add <số>`, `/time pause|resume|dawn|day|dusk|night|eclipse|moonless`, `/meteor`, `/tp <x> <y> [z]` và `/help`.

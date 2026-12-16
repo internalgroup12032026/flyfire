@@ -10,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
 import flyfire.app.App;
+import flyfire.data.manager.AssetPaths;
 
 public class uiMenu extends Stage {
     static final int BUTTON_WIDTH = 192;
@@ -57,8 +58,8 @@ public class uiMenu extends Stage {
     }
 
     static TextButton createPixelButton(AssetManager manager, String text) {
-        Skin skin = manager.get("myUI/Skin/skin.json", Skin.class);
-        BitmapFont pixelFont = manager.get("myUI/font/font.fnt", BitmapFont.class);
+        Skin skin = manager.get(AssetPaths.UI_CUSTOM_SKIN, Skin.class);
+        BitmapFont pixelFont = manager.get(AssetPaths.UI_CUSTOM_FONT, BitmapFont.class);
         applyNearestFilter(pixelFont);
 
         TextButton.TextButtonStyle style = new TextButton.TextButtonStyle(

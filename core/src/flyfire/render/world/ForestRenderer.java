@@ -16,6 +16,7 @@ import flyfire.data.model.GlbModelData;
 import flyfire.data.world.forest.ForestPlacement;
 import flyfire.data.world.forest.ForestPropSpec;
 import flyfire.data.world.light.LightEnvironment;
+import flyfire.render.environment.ShadowMapRenderer;
 import flyfire.render.shader.ShaderCatalog;
 import flyfire.render.shader.ShaderProcessor;
 
@@ -79,6 +80,15 @@ public class ForestRenderer implements Disposable {
     }
 
     public void render(Camera camera, LightEnvironment lightEnv, List<ForestPlacement> placements) {
+        render(camera, lightEnv, placements, null);
+    }
+
+    public void render(
+        Camera camera,
+        LightEnvironment lightEnv,
+        List<ForestPlacement> placements,
+        ShadowMapRenderer shadowMap
+    ) {
         if (camera == null || placements == null || placements.isEmpty()) {
             return;
         }
@@ -94,6 +104,11 @@ public class ForestRenderer implements Disposable {
         shader.bind();
         ShaderProcessor.bindCameraAndEnvironment(shader, camera, lightEnv);
         shader.setUniformi("u_diffuseTex", 0);
+        if (shadowMap != null) {
+            shadowMap.bindShadowUniforms(shader);
+        } else if (shader.hasUniform("u_shadowStrength")) {
+            shader.setUniformf("u_shadowStrength", 0.0f);
+        }
 
         boolean cullingDisabled = false;
         for (ForestPropSpec spec : ForestPropSpec.values()) {
@@ -149,6 +164,66 @@ public class ForestRenderer implements Disposable {
         }
         if (cullingDisabled) {
             Gdx.gl.glEnable(GL20.GL_CULL_FACE);
+        }
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
+    }
+
+    /**
+     * Render pass độ sâu vào Shadow Map cho cây thông, thông cổ thụ, gốc cây, thân gỗ và đá tảng
+     * (hỗ trợ đầy đủ GPU skinning gió lay để bóng đổ đung đưa đồng bộ với tán cây).
+     */
+    public void renderDepth(ShaderProgram depthShader, List<ForestPlacement> placements) {
+        if (depthShader == null || placements == null || placements.isEmpty()) {
+            return;
+        }
+
+        for (ForestPropSpec spec : ForestPropSpec.values()) {
+            renderBuckets.get(spec).clear();
+        }
+        for (int i = 0; i < placements.size(); i++) {
+            ForestPlacement p = placements.get(i);
+            if (p.spec.kind == ForestPropSpec.Kind.GRASS || p.spec.kind == ForestPropSpec.Kind.PEBBLE) {
+                continue;
+            }
+            renderBuckets.get(p.spec).add(p);
+        }
+
+        for (ForestPropSpec spec : ForestPropSpec.values()) {
+            List<ForestPlacement> list = renderBuckets.get(spec);
+            if (list.isEmpty()) {
+                continue;
+            }
+            GlbModelData data = models.get(spec);
+            if (data == null) {
+                continue;
+            }
+
+            if (data.animated) {
+                Matrix4[][] buckets = swayCaches.get(spec);
+                depthShader.setUniformi("u_useSkinning", 1);
+                for (int b = 0; b < SWAY_BUCKETS; b++) {
+                    boolean uploaded = false;
+                    for (int i = 0; i < list.size(); i++) {
+                        ForestPlacement p = list.get(i);
+                        if ((p.swayBucket & 3) != b) {
+                            continue;
+                        }
+                        if (!uploaded) {
+                            uploadBoneMatrices(depthShader, buckets[b]);
+                            uploaded = true;
+                        }
+                        depthShader.setUniformMatrix("u_worldTrans", p.worldTransform);
+                        data.mesh.render(depthShader, GL20.GL_TRIANGLES);
+                    }
+                }
+            } else {
+                depthShader.setUniformi("u_useSkinning", 0);
+                for (int i = 0; i < list.size(); i++) {
+                    ForestPlacement p = list.get(i);
+                    depthShader.setUniformMatrix("u_worldTrans", p.worldTransform);
+                    data.mesh.render(depthShader, GL20.GL_TRIANGLES);
+                }
+            }
         }
     }
 

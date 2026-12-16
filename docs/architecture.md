@@ -22,6 +22,7 @@ core/src/flyfire/
 │   │   ├── LightingConfig.java         # Tham số ánh sáng, sương mù, chu kỳ ngày/đêm, đèn đuốc
 │   │   └── PlayerConfig.java           # Thông số camera/tốc độ/trọng lực
 │   ├── manager/
+│   │   ├── AssetPaths.java             # Danh mục đường dẫn tập trung trong assets/ (UI, audio, texture, terrain preset)
 │   │   ├── BugManager.java             # Ghi crash log & báo lỗi texture/config
 │   │   └── Manager.java                # AssetManager tập trung & fallback texture lỗi
 │   ├── model/
@@ -70,15 +71,16 @@ core/src/flyfire/
 │               ├── FractalHeightFunction.java
 │               ├── HeightFunction.java
 │               └── PresetHeightFunction.java
-├── render/                             # Đồ họa 3D, shader, bầu trời, ánh sáng GPU, god-rays & hậu kỳ (không phụ thuộc ui)
-│   ├── WorldRenderPipeline.java        # Điều phối thứ tự vẽ 3D thống nhất: Sky -> Terrain -> Forest -> God-Rays -> PostFX
+├── render/                             # Đồ họa 3D, shader, bầu trời, ánh sáng GPU, đổ bóng, hậu kỳ (không phụ thuộc ui)
+│   ├── WorldRenderPipeline.java        # Điều phối thứ tự vẽ 3D thống nhất: Shadow Map -> Sky -> Terrain -> Forest -> PostFX
 │   ├── shader/
 │   │   ├── ShaderCatalog.java          # Danh mục tập trung mọi đường dẫn GLSL trong assets/shaders/
 │   │   └── ShaderProcessor.java        # Biên dịch shader an toàn & đẩy uniform camera/ánh sáng xuống GPU
 │   ├── environment/
-│   │   ├── SkyRenderer.java            # Nền bầu trời gradient động, ráng chiều, sao & sao băng
-│   │   ├── GoldenGodRayRenderer.java   # Pass screen-space Golden God-Rays xuyên tán lá thông
-│   │   └── AmongTreesPostOverlay.java  # Hạt đom đóm, bloom hướng mặt trời & vignette
+│   │   ├── ShadowMapRenderer.java      # Directional Shadow Mapping 2048x2048 (RGBA8 depth packing + 3x3 PCF, hỗ trợ Mặt Trời/Mặt Trăng)
+│   │   ├── SkyRenderer.java            # Nền bầu trời gradient động, hào quang Mặt Trời giữa trưa, hào quang Mặt Trăng đa lớp, sao & sao băng
+│   │   ├── GoldenGodRayRenderer.java   # Pass screen-space Golden God-Rays (hiện đã ngắt khỏi pipeline sau khi bỏ tia xuyên cây)
+│   │   └── AmongTreesPostOverlay.java  # Hạt đom đóm, lóa chói ~3s bình minh/hoàng hôn tàn, lục giác lens flare & vignette
 │   └── world/
 │       ├── TerrainMeshBuilder.java     # Sinh lưới 4 tam giác/tile + Edge Stitching không tường váy
 │       ├── TerrainShaderRenderer.java  # Render chunk địa hình & pass che sáng occlusion cho God-Rays
@@ -99,6 +101,7 @@ core/src/flyfire/
         ├── LoadingScreen.java
         ├── MenuScreen.java
         └── map1/
+            ├── Map1CommandBar.java     # Thanh nhập lệnh nhanh góc phải dưới (nhấn `/` để mở, hỗ trợ `/time set`, `/meteor`, `/tp`)
             ├── Map1DebugOverlay.java
             ├── Map1GameplayHud.java
             ├── Map1LoadingScreen.java
@@ -114,6 +117,14 @@ run/
 ├── build.bat                           # Build lwjgl3:jar từ thư mục gốc và copy SandBox.jar vào run/
 ├── run.bat                             # Chạy SandBox.jar bằng JRE cục bộ hoặc Java hệ thống / tools JDK 21
 └── SandBox.jar                         # Bản JAR đóng gói (git-ignored)
+
+assets/
+├── audio/music/                        # Nhạc nền (.ogg)
+├── config/                             # Cấu hình JSON (lighting.json, player.json) & preset địa hình (terrain/*.json)
+├── models/                             # Model 3D .glb phân nhóm: trees/, props/, grass/, rocks/
+├── shaders/                            # Mã nguồn GLSL (.vert / .frag)
+├── textures/                           # Texture phân nhóm: palettes/, terrain/, system/
+└── ui/                                 # Giao diện 2D phân tách: default/ (uiskin) & custom/ (font, skin, loading)
 ```
 
 ---

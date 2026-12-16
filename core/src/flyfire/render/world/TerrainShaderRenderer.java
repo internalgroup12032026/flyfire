@@ -2,6 +2,7 @@ package flyfire.render.world;
 
 import flyfire.data.world.chunk.Chunk;
 import flyfire.data.world.terrain.TerrainMaterial;
+import flyfire.render.environment.ShadowMapRenderer;
 import flyfire.render.shader.ShaderCatalog;
 import flyfire.render.shader.ShaderProcessor;
 
@@ -215,10 +216,26 @@ public class TerrainShaderRenderer implements Disposable {
         LightEnvironment lightEnv,
         List<Chunk> visibleChunks
     ) {
+        renderChunks(camera, material, textures, lightEnv, visibleChunks, null);
+    }
+
+    public void renderChunks(
+        Camera camera,
+        TerrainMaterial material,
+        List<Texture> textures,
+        LightEnvironment lightEnv,
+        List<Chunk> visibleChunks,
+        ShadowMapRenderer shadowMap
+    ) {
         if (visibleChunks == null || visibleChunks.isEmpty()) {
             return;
         }
         begin(camera, material, textures, lightEnv);
+        if (shadowMap != null) {
+            shadowMap.bindShadowUniforms(shader);
+        } else if (shader.hasUniform("u_shadowStrength")) {
+            shader.setUniformf("u_shadowStrength", 0.0f);
+        }
         for (int i = 0; i < visibleChunks.size(); i++) {
             Chunk chunk = visibleChunks.get(i);
             Mesh mesh = chunk.getCurrentMesh();
@@ -233,6 +250,25 @@ public class TerrainShaderRenderer implements Disposable {
             );
         }
         end();
+    }
+
+    /**
+     * Render pass độ sâu vào Shadow Map cho danh sách chunk địa hình.
+     */
+    public void renderDepth(ShaderProgram depthShader, List<Chunk> chunks) {
+        if (depthShader == null || chunks == null || chunks.isEmpty()) {
+            return;
+        }
+        depthShader.setUniformi("u_useSkinning", 0);
+        for (int i = 0; i < chunks.size(); i++) {
+            Chunk chunk = chunks.get(i);
+            Mesh mesh = chunk.getCurrentMesh();
+            if (mesh == null) {
+                continue;
+            }
+            depthShader.setUniformMatrix("u_worldTrans", chunk.worldTransform);
+            mesh.render(depthShader, GL20.GL_TRIANGLES);
+        }
     }
 
     /**

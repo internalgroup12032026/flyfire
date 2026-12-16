@@ -164,10 +164,21 @@ void main() {
         vec3 eclipseDarkMoon = vec3(0.02, 0.02, 0.06);
         vec3 finalMoon = mix(litMoon, eclipseDarkMoon, clamp(u_eclipseFactor * 1.25, 0.0, 1.0));
         sky = mix(sky, finalMoon, moonDisc * max(u_moonVisibility, u_eclipseFactor));
+    }
 
-        // Hào quang trăng nhẹ vào ban đêm (không phải nhật thực)
-        float moonHalo = pow(moonAlign, 28.0) * u_moonVisibility * (1.0 - u_dayFactor) * (1.0 - u_eclipseFactor);
-        sky += u_moonColor * moonHalo * 0.38 * horizonClip;
+    // Hào quang trăng đa lớp (alpha thấp, kích thước tăng dần -> chuyển mượt ra nền trời đêm, không cắt viền)
+    float moonHaloVis = u_moonVisibility * (1.0 - u_dayFactor * 0.85) * (1.0 - u_eclipseFactor) * horizonClip;
+    if (moonHaloVis > 0.005 && moonAlign > 0.55) {
+        float haloMask = (1.0 - moonDisc * 0.82) * smoothstep(0.55, 0.75, moonAlign);
+        float mLayer1 = pow(moonAlign, 420.0) * 0.16;  // Lớp sát rìa trăng (nhỏ, dịu)
+        float mLayer2 = pow(moonAlign, 95.0)  * 0.085; // Lớp trung cận (rộng hơn, mờ hơn)
+        float mLayer3 = pow(moonAlign, 26.0)  * 0.045; // Lớp trung gian (tán xạ rộng)
+        float mLayer4 = pow(moonAlign, 7.5)   * 0.022; // Lớp khí quyển ngoài cùng (rất rộng, alpha cực thấp)
+
+        vec3 innerMoonTint = mix(u_moonColor, vec3(0.86, 0.96, 1.00), 0.35);
+        vec3 moonAura = innerMoonTint * mLayer1
+                      + u_moonColor * (mLayer2 + mLayer3 + mLayer4);
+        sky += moonAura * moonHaloVis * haloMask;
     }
 
     // 3. Bầu trời sao 2 tầng sắc nét, nhấp nháy nhẹ (hiện rõ ban đêm & khi nhật thực toàn phần)

@@ -28,7 +28,7 @@ import com.badlogic.gdx.Gdx;
 public final class BugManager {
 
     public static final String DEFAULT_REPORT_DIR_NAME = "report bug";
-    public static final String ERROR_TEXTURE_PATH = "texture/error16x16.png";
+    public static final String ERROR_TEXTURE_PATH = AssetPaths.ERROR_TEXTURE;
 
     private static final Pattern BUG_FILE_PATTERN = Pattern.compile("^bug(\\d+)\\.md$");
 

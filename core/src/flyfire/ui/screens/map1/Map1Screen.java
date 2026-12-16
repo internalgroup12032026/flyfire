@@ -24,6 +24,7 @@ public class Map1Screen extends ScreenAdapter {
     private final WorldRenderPipeline renderPipeline;
     private final Map1GameplayHud gameplayHud;
     private final Map1DebugOverlay debugOverlay;
+    private final Map1CommandBar commandBar;
 
     private boolean disposed = false;
 
@@ -38,22 +39,30 @@ public class Map1Screen extends ScreenAdapter {
         this.renderPipeline = new WorldRenderPipeline(app.manager.manager, this.world);
         this.gameplayHud = new Map1GameplayHud();
         this.debugOverlay = new Map1DebugOverlay();
+        this.commandBar = new Map1CommandBar(this.world, this.playerController, this.renderPipeline);
 
         this.world.update(playerController.getPosition());
     }
 
     @Override
     public void show() {
-        Gdx.input.setInputProcessor(playerController.getInputProcessor());
+        Gdx.input.setInputProcessor(
+            commandBar.isOpen() ? commandBar.getInputProcessor() : playerController.getInputProcessor()
+        );
     }
 
     @Override
     public void render(float delta) {
-        if (handleActions(delta)) {
-            return;
+        commandBar.update(delta);
+        if (!commandBar.isOpen()) {
+            if (handleActions(delta)) {
+                return;
+            }
+            if (!commandBar.isOpen()) {
+                playerController.update(delta);
+            }
         }
 
-        playerController.update(delta);
         world.update(playerController.getPosition());
         world.updateEnvironment(delta);
         renderPipeline.update(world, playerController.getCamera().position, delta);
@@ -61,10 +70,15 @@ public class Map1Screen extends ScreenAdapter {
         renderPipeline.render(playerController.getCamera(), world);
         gameplayHud.render(world.getTimeOfDayController());
         debugOverlay.render(world, playerController);
+        commandBar.render();
     }
 
     private boolean handleActions(float delta) {
         if (app.isTransitioning()) {
+            return false;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.SLASH)) {
+            commandBar.openWithSlash();
             return false;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
@@ -121,10 +135,12 @@ public class Map1Screen extends ScreenAdapter {
         renderPipeline.resize(width, height);
         gameplayHud.resize(width, height);
         debugOverlay.resize(width, height);
+        commandBar.resize(width, height);
     }
 
     @Override
     public void hide() {
+        commandBar.close();
         playerController.setTargetLocked(false);
         Gdx.input.setInputProcessor(null);
         Gdx.gl.glDisable(GL20.GL_CULL_FACE);
@@ -141,6 +157,7 @@ public class Map1Screen extends ScreenAdapter {
         renderPipeline.dispose();
         gameplayHud.dispose();
         debugOverlay.dispose();
+        commandBar.dispose();
         world.dispose();
     }
 }

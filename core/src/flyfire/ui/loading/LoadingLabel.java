@@ -1,5 +1,7 @@
 package flyfire.ui.loading;
 
+import flyfire.data.manager.AssetPaths;
+
 import com.badlogic.gdx.assets.AssetManager;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -23,7 +25,7 @@ public class LoadingLabel {
     }
 
     private void loadUI() {
-        Skin skin = manager.get("ui/uiskin.json");
+        Skin skin = manager.get(AssetPaths.UI_DEFAULT_SKIN);
         loadingLabel = new Label("Loading", skin);
         loadingLabel.setFontScale(1.2f);
         loadingLabel.pack();

@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 
+import flyfire.data.manager.AssetPaths;
 import flyfire.data.manager.Manager;
 
 public class LoadingBarActor {
@@ -36,8 +37,8 @@ public class LoadingBarActor {
     }
 
     private void loadUI(AssetManager manager) {
-        textFrame = Manager.loadOrFallback(manager, "myUI/uigame/Loading128x16.png", ownedTextures);
-        textFill = Manager.loadOrFallback(manager, "myUI/uigame/Loading.png", ownedTextures);
+        textFrame = Manager.loadOrFallback(manager, AssetPaths.LOADING_FRAME, ownedTextures);
+        textFill = Manager.loadOrFallback(manager, AssetPaths.LOADING_FILL, ownedTextures);
 
         frame = new Image(textFrame);
         fill = new Image(textFill);
