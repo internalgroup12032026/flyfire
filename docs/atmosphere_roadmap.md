@@ -121,3 +121,12 @@
   - [x] Nhấn phím **`/`** để mở thanh nhập lệnh ở **góc phải dưới** màn hình (tự tạm khóa điều khiển camera/hotkey khi gõ, hỗ trợ `Enter` thực thi, `Esc` đóng, `↑/↓` xem lại lịch sử lệnh, hiển thị thông báo phản hồi phía trên thanh nhập).
   - [x] Hỗ trợ **`/time set <số>`** theo quy ước **1 đơn vị = 1 giờ trong game** (1 phút thực tế theo chu kỳ 24 phút/ngày), có đếm ngày (`Day 1`, `Day 2`, ...) hiển thị trên `Map1GameplayHud` — ví dụ `/time set 24` → `Day 2 00:00`, `/time set 25` → `Day 2 01:00`.
   - [x] Hỗ trợ thêm các lệnh tiện ích test nhanh: `/time add <số>`, `/time pause|resume|dawn|day|dusk|night|eclipse|moonless`, `/meteor`, `/tp <x> <y> [z]` và `/help`.
+
+---
+
+## 14. Mặt Trăng sau khi hết Nhật Thực (`2026-12-17`)
+
+- **Vấn đề hiện tại:**
+  - Sau khi hiện tượng **Nhật Thực** kết thúc, Mặt Trăng vẫn giữ nguyên **texture/màu đen** thay vì quay trở lại trạng thái sáng bình thường ban đầu.
+- **Hướng xử lý dự kiến:**
+  - Kiểm tra lại logic `u_eclipseFactor` / `eclipseDarkMoon` trong `sky_dome.frag` (và cách `TimeOfDayController` cập nhật `eclipseFactor` sau khi qua pha nhật thực) để đảm bảo khi hết nhật thực thì Mặt Trăng trở lại trạng thái hiển thị ban đầu.

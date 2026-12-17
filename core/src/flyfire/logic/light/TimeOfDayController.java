@@ -144,6 +144,7 @@ public class TimeOfDayController {
     private float prevSunZ = Float.NaN;
     private float twilightFlashRemaining = 0f;
     private boolean paused = false;
+    private float timeSpeed = 1.0f;
 
     public TimeOfDayController() {
         this(
@@ -176,15 +177,24 @@ public class TimeOfDayController {
         if (twilightFlashRemaining > 0f && clampedDelta > 0f) {
             twilightFlashRemaining = Math.max(0f, twilightFlashRemaining - clampedDelta);
         }
-        if (!paused && clampedDelta > 0f) {
-            float rawNext = timeOfDay + clampedDelta / dayDurationSeconds;
+        if (!paused && clampedDelta > 0f && timeSpeed > 0f) {
+            float effectiveDelta = clampedDelta * timeSpeed;
+            float rawNext = timeOfDay + effectiveDelta / dayDurationSeconds;
             if (rawNext >= 1.0f) {
                 dayCount += (int) Math.floor(rawNext);
             }
             timeOfDay = normalizeTime(rawNext);
-            moonTimeOfDay = normalizeTime(moonTimeOfDay + clampedDelta / moonCycleSeconds);
+            moonTimeOfDay = normalizeTime(moonTimeOfDay + effectiveDelta / moonCycleSeconds);
         }
         applyTo(env);
+    }
+
+    public float getTimeSpeed() {
+        return timeSpeed;
+    }
+
+    public void setTimeSpeed(float speed) {
+        this.timeSpeed = Math.max(0f, speed);
     }
 
     public void applyTo(LightEnvironment env) {

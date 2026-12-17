@@ -259,7 +259,7 @@ public class Map1CommandBar implements Disposable {
 
     private void handleTimeCommand(String[] parts) {
         if (parts.length < 2) {
-            showFeedback("Usage: /time set <hours> | add <hours> | pause | resume | dawn|day|dusk|night|eclipse|moonless", true);
+            showFeedback("Usage: /time set <hours> | add <hours> | speed <x> | reset | pause | resume | dawn|day|dusk|night|eclipse|moonless", true);
             return;
         }
         String sub = parts[1].toLowerCase(Locale.ROOT);
@@ -307,6 +307,25 @@ public class Map1CommandBar implements Disposable {
             } catch (NumberFormatException ex) {
                 showFeedback("Invalid number: " + parts[2], true);
             }
+        } else if ("speed".equals(sub)) {
+            if (parts.length < 3) {
+                showFeedback(String.format(Locale.US, "Current time speed: %.2fx. Usage: /time speed <multiplier>", tod.getTimeSpeed()), false);
+                return;
+            }
+            try {
+                float speed = Float.parseFloat(parts[2]);
+                if (Float.isNaN(speed) || Float.isInfinite(speed) || speed < 0f) {
+                    showFeedback("Invalid speed value: " + parts[2], true);
+                    return;
+                }
+                tod.setTimeSpeed(speed);
+                showFeedback(String.format(Locale.US, "Time speed -> %.2fx", tod.getTimeSpeed()), false);
+            } catch (NumberFormatException ex) {
+                showFeedback("Invalid number: " + parts[2], true);
+            }
+        } else if ("reset".equals(sub)) {
+            tod.setTimeSpeed(1.0f);
+            showFeedback("Time speed reset -> 1.00x", false);
         } else if ("pause".equals(sub)) {
             world.setTimePaused(true);
             showFeedback("Time paused.", false);
